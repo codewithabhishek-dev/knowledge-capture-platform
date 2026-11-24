@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Knowledge Capture",
+  "version": "0.1.0",
+  "description": "Capture selected text into your Knowledge Capture workspace.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Knowledge Capture",
+    "default_popup": "popup/index.html"
+  }
+}

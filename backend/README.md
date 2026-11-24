@@ -1,0 +1,134 @@
+# Knowledge Capture Platform - Backend
+
+FastAPI-based backend for the Knowledge Capture Platform.
+
+## Development Setup
+
+### Prerequisites
+
+- Python 3.12+
+- uv (Python package manager)
+
+### Installation
+
+```bash
+cd backend
+uv sync
+```
+
+### Running the Development Server
+
+```bash
+uv run uvicorn knowledge_capture.main:app --reload
+```
+
+The API will be available at:
+- http://localhost:8000/api/v1/docs (Swagger UI)
+- http://localhost:8000/api/v1/redoc (ReDoc)
+- http://localhost:8000/health (Health check)
+
+### Environment Variables
+
+Create a `.env` file in the `backend` directory:
+
+```env
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/knowledge_capture
+SUPABASE_URL=your-supabase-url
+SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+SECRET_KEY=your-secret-key
+ALLOWED_HOSTS=["http://localhost:3000"]
+```
+
+### Database Migrations
+
+```bash
+# Create a new migration
+uv run alembic revision --autogenerate -m "description"
+
+# Apply migrations
+uv run alembic upgrade head
+```
+
+### Testing
+
+```bash
+# Run all tests
+uv run pytest
+
+# Run with coverage
+uv run pytest --cov=src/knowledge_capture
+
+# Run specific test file
+uv run pytest tests/api/test_health.py
+```
+
+### Code Quality
+
+```bash
+# Lint
+uv run ruff check .
+
+# Format
+uv run ruff format .
+
+# Type check
+uv run mypy src
+```
+
+## Project Structure
+
+```
+backend/
+├── src/
+│   └── knowledge_capture/
+│       ├── __init__.py
+│       ├── main.py              # FastAPI app entry point
+│       ├── api/
+│       │   └── v1/
+│       │       ├── router.py    # API router
+│       │       └── endpoints/   # API endpoints
+│       ├── core/
+│       │   └── config.py        # Configuration settings
+│       ├── db/
+│       │   └── session.py       # Database session management
+│       ├── models/              # SQLAlchemy models
+│       ├── schemas/             # Pydantic schemas
+│       ├── repositories/        # Data access layer
+│       └── services/            # Business logic
+├── alembic/
+│   ├── versions/                # Migration files
+│   ├── env.py                   # Alembic environment
+│   └── alembic.ini              # Alembic configuration
+├── tests/
+│   ├── unit/                    # Unit tests
+│   ├── integration/             # Integration tests
+│   ├── api/                     # API tests
+│   └── security/                # Security tests
+├── Dockerfile
+├── .dockerignore
+├── pyproject.toml
+├── uv.lock
+├── .python-version
+└── README.md
+```
+
+## Dependencies
+
+### Production
+- **FastAPI** - Modern web framework
+- **Uvicorn** - ASGI server
+- **SQLAlchemy** - ORM
+- **Alembic** - Database migrations
+- **psycopg** - PostgreSQL driver
+- **Pydantic Settings** - Configuration management
+- **PyJWT** - JWT handling
+- **Cryptography** - Cryptographic primitives
+- **httpx** - HTTP client
+
+### Development
+- **pytest** - Testing framework
+- **pytest-asyncio** - Async testing support
+- **pytest-cov** - Coverage reporting
+- **ruff** - Linting and formatting
+- **mypy** - Static type checking

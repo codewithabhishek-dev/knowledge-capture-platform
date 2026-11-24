@@ -1,0 +1,21 @@
+{
+  "name": "knowledge-capture-platform",
+  "private": true,
+  "packageManager": "pnpm@10.15.0",
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=10"
+  },
+  "scripts": {
+    "dev": "corepack pnpm --parallel --filter @knowledge-capture/web --filter @knowledge-capture/extension dev",
+    "build": "corepack pnpm --recursive --if-present build",
+    "lint": "corepack pnpm --filter @knowledge-capture/web lint",
+    "typecheck": "corepack pnpm --recursive --if-present typecheck",
+    "test": "corepack pnpm --recursive --if-present test",
+    "test:e2e": "playwright test --config=e2e/playwright.config.ts",
+    "test:backend": "cd backend && uv run pytest"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0"
+  }
+}

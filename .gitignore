@@ -1,0 +1,33 @@
+# Environment configuration and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# JavaScript dependencies and generated output
+node_modules/
+.pnpm-store/
+.next/
+out/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+# Python environments and generated files
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Tooling and operating system files
+.DS_Store
+.idea/
+.vscode/
+*.log

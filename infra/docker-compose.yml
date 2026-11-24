@@ -1,0 +1,39 @@
+services:
+  backend:
+    build:
+      context: ../backend
+      target: development
+    env_file:
+      - path: ../backend/.env
+        required: false
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../backend:/app
+      - backend-venv:/opt/venv
+    command:
+      - uv
+      - run
+      - uvicorn
+      - knowledge_capture.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+
+  backend-production:
+    profiles:
+      - production
+    build:
+      context: ../backend
+      target: production
+    env_file:
+      - path: ../backend/.env
+        required: false
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+volumes:
+  backend-venv:
