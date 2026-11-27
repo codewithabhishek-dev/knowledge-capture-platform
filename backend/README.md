@@ -42,6 +42,19 @@ ALLOWED_HOSTS=["http://localhost:3000"]
 
 ### Database Migrations
 
+Alembic uses the `alembic/` directory (including `alembic/versions/`) configured
+by `alembic.ini`. The separate `migrations/` directory is not referenced by this
+configuration. The application manages its own tables in the default schema;
+Supabase manages `auth.users`, which must
+already exist with a UUID `id` before the application migration is applied.
+Alembic preserves the foreign key to `auth.users.id` but excludes the `auth`
+schema from migration ownership.
+
+The models use PostgreSQL UUID generation (`gen_random_uuid()`), generated
+`tsvector` search data, and GIN indexes. PostgreSQL 13 or later provides
+`gen_random_uuid()` without an extension; the other features are built in, so
+these models do not require a `CREATE EXTENSION` migration.
+
 ```bash
 # Create a new migration
 uv run alembic revision --autogenerate -m "description"
@@ -99,7 +112,8 @@ backend/
 ├── alembic/
 │   ├── versions/                # Migration files
 │   ├── env.py                   # Alembic environment
-│   └── alembic.ini              # Alembic configuration
+│   └── script.py.mako           # Migration template
+├── alembic.ini                  # Alembic configuration
 ├── tests/
 │   ├── unit/                    # Unit tests
 │   ├── integration/             # Integration tests

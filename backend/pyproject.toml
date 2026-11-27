@@ -30,6 +30,11 @@ build-backend = "uv_build"
 module-name = "knowledge_capture"
 module-root = "src"
 
+[tool.uv.workspace]
+members = [
+    "tests/integration",
+]
+
 [dependency-groups]
 dev = [
     "mypy>=2.4.1",

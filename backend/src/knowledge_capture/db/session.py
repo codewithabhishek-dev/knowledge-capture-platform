@@ -12,11 +12,7 @@ from sqlalchemy.orm import DeclarativeBase
 from knowledge_capture.core.config import settings
 
 
-class Base(DeclarativeBase):
-    pass
-
-
-@lru_cache
+@lru_cache  # This is to ensure that the engine is only created once and reused across the application
 def get_engine() -> AsyncEngine:
     if not settings.DATABASE_URL:
         raise RuntimeError("DATABASE_URL must be configured before using the database")
@@ -31,3 +27,7 @@ async def get_db() -> AsyncIterator[AsyncSession]:
     )
     async with session_factory() as session:
         yield session
+
+
+class Base(DeclarativeBase):
+    pass
