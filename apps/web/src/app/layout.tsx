@@ -13,8 +13,18 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Knowledge Capture Platform",
-  description: "A web-based personal knowledge management platform with a Chrome Extension",
+  title: {
+    default: "Knowledge Capture Platform",
+    template: "%s | Knowledge Capture",
+  },
+  description:
+    "Capture useful text from the web, preserve its source, and organize it in personal workspaces.",
+  openGraph: {
+    type: "website",
+    title: "Knowledge Capture Platform",
+    description:
+      "Save useful ideas from the web and organize them in your personal knowledge workspace.",
+  },
 };
 
 export default function RootLayout({
