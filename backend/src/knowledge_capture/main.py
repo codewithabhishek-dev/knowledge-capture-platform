@@ -16,7 +16,10 @@ def create_app() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.ALLOWED_HOSTS,
+        allow_origins=[
+            *settings.ALLOWED_HOSTS,
+            *(f"chrome-extension://{client_id}" for client_id in settings.EXTENSION_CLIENTS),
+        ],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

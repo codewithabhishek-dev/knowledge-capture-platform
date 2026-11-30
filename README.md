@@ -1,9 +1,9 @@
 # Knowledge Capture Platform
 
 A web-based personal knowledge platform foundation with a Next.js web app, a
-Chrome Manifest V3 extension scaffold, and a FastAPI backend. This repository
-contains architecture and starter infrastructure; knowledge capture, workspace
-management, and complete authentication flows are not yet implemented.
+Chrome Manifest V3 extension, and a FastAPI backend. Website authentication is
+provided by Supabase Auth; extension connections use a separate PKCE-based
+session managed by FastAPI.
 
 ## Architecture
 
@@ -16,7 +16,7 @@ management, and complete authentication flows are not yet implemented.
 - **Testing and automation:** Pytest, Vitest, Playwright, and GitHub Actions.
 
 See [docs/architecture.md](docs/architecture.md) for service responsibilities
-and known integration boundaries.
+and [docs/auth-flow.md](docs/auth-flow.md) for authentication setup and flow.
 
 ## Repository structure
 
@@ -126,16 +126,17 @@ Playwright needs its Chromium browser installed once with
 
 - `apps/web/.env.local`: `NEXT_PUBLIC_SUPABASE_URL`,
   `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and optionally `NEXT_PUBLIC_API_URL`.
-- `backend/.env`: `DATABASE_URL`, Supabase settings, and CORS origins.
+- `apps/extension/.env`: public `VITE_WEB_APP_URL` and `VITE_API_URL` values.
+- `backend/.env`: `DATABASE_URL`, Supabase settings, `SECRET_KEY`, trusted
+  `EXTENSION_CLIENTS`, and CORS origins.
 - `.env` files are ignored. The checked-in `.env.example` files contain no
   credentials; replace placeholder/blank values locally and never commit real
   keys. A Supabase service-role key must remain server-side.
 
 ## Current limitations
 
-The backend has health routes but no domain APIs or database migrations. Web
-authentication pages are initial UI scaffolding; token validation in the API,
-protected server-side sessions, and extension sign-in are not wired up. The
-extension content script is built but not injected. See
+The backend has no capture creation API. The extension content script is built
+but not injected. Configure the unpacked extension ID and callback in
+`EXTENSION_CLIENTS` before connecting an account. See
 [docs/api-contract.md](docs/api-contract.md) and
 [docs/auth-flow.md](docs/auth-flow.md).

@@ -1,22 +1,22 @@
-import asyncio
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
-from dotenv import load_dotenv
+"""Optional connection check for an explicitly configured test database."""
+
 import os
 
-load_dotenv()
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 
-url = os.environ["DATABASE_URL"]
 
-engine = create_async_engine(
-    url, echo=True, pool_pre_ping=True # This means that the engine will check if the connection is still alive before using it 
-)
+@pytest.mark.asyncio
+async def test_database_connection() -> None:
+    database_url = os.environ.get("TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("Set TEST_DATABASE_URL to run the PostgreSQL integration check")
 
-async def test_connection():
-    async with engine.connect() as conn:
-        result = await conn.execute(text("SELECT version()"))
-        print(result.scalar())
-
-    await engine.dispose()
-
-asyncio.run(test_connection())
+    engine = create_async_engine(database_url, pool_pre_ping=True)
+    try:
+        async with engine.connect() as connection:
+            result = await connection.execute(text("SELECT version()"))
+            assert result.scalar_one()
+    finally:
+        await engine.dispose()

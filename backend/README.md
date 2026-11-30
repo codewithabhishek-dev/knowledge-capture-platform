@@ -34,11 +34,21 @@ Create a `.env` file in the `backend` directory:
 ```env
 DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/knowledge_capture
 SUPABASE_URL=your-supabase-url
-SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 SECRET_KEY=your-secret-key
+EXTENSION_CLIENTS={}
 ALLOWED_HOSTS=["http://localhost:3000"]
 ```
+
+The backend uses the publishable key to initialize its Supabase client.
+Supabase Auth validates user access tokens; the service-role key is not used
+for ordinary user-token verification and must remain server-only.
+`SECRET_KEY` signs short-lived extension access JWTs. Set `EXTENSION_CLIENTS`
+to a JSON object mapping each Chrome extension ID to its exact
+`chrome.identity.getRedirectURL()` callback before allowing extension
+authorization. For local development, load the unpacked extension and use its
+generated ID in both values.
 
 ### Database Migrations
 

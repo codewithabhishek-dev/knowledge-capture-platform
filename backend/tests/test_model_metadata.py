@@ -1,15 +1,39 @@
 """Tests for SQLAlchemy model registration and database relationships."""
 
+from sqlalchemy import CheckConstraint, UniqueConstraint
+
 import knowledge_capture.models  # noqa: F401
 from knowledge_capture.db.session import Base
 
 
+def test_authorization_code_constraints() -> None:
+    table = Base.metadata.tables["extension_authorization_codes"]
+
+    assert table.c.code_hash.type.length == 64
+    assert table.c.consumed_at.nullable
+    assert any(
+        isinstance(constraint, UniqueConstraint)
+        and tuple(constraint.columns.keys()) == ("code_hash",)
+        for constraint in table.constraints
+    )
+
+    checks = {
+        constraint.name: str(constraint.sqltext)
+        for constraint in table.constraints
+        if isinstance(constraint, CheckConstraint)
+    }
+
+    assert checks == {
+        "ck_ext_auth_codes_code_hash_sha256_hex": "code_hash ~ '^[0-9a-f]{64}$'",
+        "ck_ext_auth_codes_pkce_s256": (
+            "code_challenge_method = 'S256' AND code_challenge ~ '^[A-Za-z0-9_-]{43}$'"
+        ),
+        "ck_ext_auth_codes_expires_after_created": "expires_at > created_at",
+    }
+
+
 def test_application_tables_are_registered() -> None:
-    assert {
-        table.name
-        for table in Base.metadata.tables.values()
-        if table.schema is None
-    } == {
+    assert {table.name for table in Base.metadata.tables.values() if table.schema is None} == {
         "users",
         "extension_authorization_codes",
         "extension_sessions",

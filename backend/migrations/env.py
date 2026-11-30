@@ -1,21 +1,9 @@
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
+
 from alembic import context
-
 from knowledge_capture.db.session import Base
-
-from knowledge_capture.models import (
-    captures,
-    capture_tag,
-    extension_authorization_code,
-    extension_refresh_token,
-    extension_session,
-    tag,
-    users,
-    workspace,
-)
-
 
 # Alembic configuration
 config = context.config

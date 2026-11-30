@@ -1,15 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const capturedText =
   "A useful idea is easier to revisit when it keeps the context of where it came from.";
 const articleTitle = "How good questions make knowledge easier to find";
-const workspaces = [
-  "AI & Machine Learning",
-  "Backend Development",
-  "Useful Resources",
-];
+const workspaces = ["AI & Machine Learning", "Backend Development", "Useful Resources"];
 
 type DemoView = "article" | "dashboard";
 
@@ -42,7 +40,7 @@ export default function ProductDemo() {
       setSaved(true);
       setSaving(false);
       setView("dashboard");
-    }, 500);
+    }, 420);
   };
 
   const replay = () => {
@@ -61,149 +59,168 @@ export default function ProductDemo() {
   };
 
   return (
-    <div className="capture-demo" role="region" aria-label="Interactive product preview">
-      <div className="capture-demo-chrome">
-        <div className="capture-demo-window-controls" aria-hidden="true">
-          <span />
-          <span />
-          <span />
+    <div
+      className="relative w-full overflow-hidden rounded-[10px] border border-line-strong bg-glass shadow-[inset_0_1px_rgba(255,255,255,0.05),0_28px_70px_-48px_rgba(0,0,0,0.95)]"
+      role="region"
+      aria-label="Interactive product preview"
+    >
+      <div className="grid h-[38px] grid-cols-[60px_minmax(0,1fr)_60px] items-center border-b border-white/[0.08] bg-[#17191e] px-3 max-[600px]:h-[33px] max-[600px]:grid-cols-[35px_minmax(0,1fr)_44px] max-[600px]:px-2">
+        <div className="flex gap-[5px]" aria-hidden="true">
+          <span className="size-[6px] rounded-full bg-[#687064]" />
+          <span className="size-[6px] rounded-full bg-[#788070]" />
+          <span className="size-[6px] rounded-full bg-[#87907e]" />
         </div>
-        <div className="capture-demo-address">
-          <span aria-hidden="true">⌑</span>
+        <div className="flex w-[min(340px,100%)] items-center justify-self-center gap-[7px] overflow-hidden whitespace-nowrap rounded-[5px] border border-white/10 bg-[#101216] px-[9px] py-[5px] text-[10px] text-secondary max-[600px]:px-[6px] max-[600px]:py-1 max-[600px]:text-[9px]">
+          <span className="text-[10px] text-accent" aria-hidden="true">⌑</span>
           fieldnotes.example / good-questions
         </div>
-        <span className="capture-demo-preview-label">DEMO</span>
+        <span className="justify-self-end font-mono text-[9px] font-medium tracking-[0.07em] text-muted">PREVIEW</span>
       </div>
 
-      <div className="capture-demo-toolbar">
-        <div className="capture-demo-product">
-          <span className="capture-demo-mark">K</span>
+      <Tabs value={view} onValueChange={(value) => setView(value === "dashboard" ? "dashboard" : "article")} className="gap-0">
+      <div className="flex h-12 items-center justify-between border-b border-white/[0.08] bg-white/[0.035] px-4 max-[600px]:h-[43px] max-[600px]:px-[9px]">
+        <div className="flex items-center gap-2 text-xs font-semibold text-foreground max-[600px]:gap-[6px] max-[600px]:text-[10px]">
+          <span className="grid size-[21px] shrink-0 place-items-center rounded-[5px] border border-[rgba(200,223,168,0.22)] bg-[#222720] text-[8px] font-bold text-accent" aria-hidden="true">K</span>
           <span>Knowledge Capture</span>
         </div>
-        <div className="capture-demo-actions">
-          <button
-            type="button"
-            className={view === "article" ? "capture-demo-tab active" : "capture-demo-tab"}
-            onClick={() => setView("article")}
-          >
+        <div className="flex items-center gap-1 max-[600px]:gap-px">
+          <TabsList className="h-8 bg-secondary-surface p-0.5">
+          <TabsTrigger value="article" className="h-7 px-[9px] text-[11px] data-active:bg-glass-raised data-active:text-foreground max-[600px]:px-[6px] max-[600px]:text-[9px]">
             Article
-          </button>
-          <button
-            type="button"
-            className={view === "dashboard" ? "capture-demo-tab active" : "capture-demo-tab"}
-            onClick={() => saved && setView("dashboard")}
-            disabled={!saved}
-          >
+          </TabsTrigger>
+          <TabsTrigger value="dashboard" disabled={!saved} className="h-7 px-[9px] text-[11px] data-active:bg-glass-raised data-active:text-foreground max-[600px]:px-[6px] max-[600px]:text-[9px]">
             Library{saved ? " · 1" : ""}
-          </button>
-          <button type="button" className="capture-demo-replay" onClick={replay}>
+          </TabsTrigger>
+          </TabsList>
+          <Button type="button" variant="ghost" size="sm" className="h-8 px-[9px] text-[11px] font-normal text-secondary max-[600px]:px-[6px] max-[600px]:text-[9px]" onClick={replay}>
             Reset
-          </button>
+          </Button>
         </div>
       </div>
 
-      {view === "article" ? (
-        <div className="capture-demo-article-layout">
-          <article className="capture-demo-article">
-            <div className="capture-demo-publication">
-              <span className="capture-demo-publication-mark">F</span>
+      <TabsContent value="article" className="m-0">
+        <div className="relative grid min-h-[440px] grid-cols-[minmax(0,1fr)_145px] bg-white/[0.018] max-[960px]:min-h-[410px] max-[960px]:grid-cols-[minmax(0,1fr)_110px] max-[600px]:min-h-0 max-[600px]:grid-cols-1">
+          <article className="min-w-0 px-5 pb-[26px] pl-[31px] pt-[25px] max-[960px]:pl-[21px] max-[600px]:px-[15px] max-[600px]:pb-[19px] max-[600px]:pt-[17px]">
+            <div className="flex items-center gap-2 font-serif text-[11px] font-semibold tracking-[0.075em] text-secondary">
+              <span className="grid size-5 shrink-0 place-items-center rounded-full border border-[rgba(200,223,168,0.2)] bg-[#222720] font-serif text-[9px] text-accent">F</span>
               <span>FIELD NOTES</span>
-              <span className="capture-demo-read-time">6 min read</span>
+              <span className="ml-auto font-sans text-[10px] font-normal tracking-normal text-muted">6 min read</span>
             </div>
-            <p className="capture-demo-kicker">LEARNING / PERSONAL KNOWLEDGE</p>
-            <h2>{articleTitle}</h2>
-            <p className="capture-demo-byline">Maya Chen <span>·</span> 8 min ago</p>
-            <p className="capture-demo-copy">
+            <p className="mt-[25px] font-mono text-[11px] font-medium tracking-[0.09em] text-[#c4cfb2] max-[600px]:mt-[19px] max-[600px]:text-[9px]">
+              LEARNING / PERSONAL KNOWLEDGE
+            </p>
+            <h2 className="mt-[9px] max-w-[470px] font-serif text-[clamp(24px,2.55vw,32px)] font-medium leading-[1.12] tracking-[-0.04em] text-foreground max-[600px]:text-[clamp(22px,6.5vw,29px)]">
+              {articleTitle}
+            </h2>
+            <p className="mt-[9px] flex gap-[7px] text-[11px] text-muted">Maya Chen <span>·</span> 8 min ago</p>
+            <p className="mt-4 max-w-[450px] font-serif text-sm leading-[1.75] text-secondary max-[600px]:text-[13px]">
               The most durable notes do more than record information. They keep
               the reason a passage felt worth saving in the first place.
             </p>
-            <button
+            <Button
               type="button"
-              className={`capture-demo-selection ${selected ? "is-selected" : ""}`}
+              variant="ghost"
+              className={`group relative mt-[13px] h-auto w-full justify-start whitespace-normal select-text border border-white/10 border-l-2 bg-white/[0.055] px-[13px] py-3 text-left font-serif text-sm leading-[1.6] text-foreground transition-[border-color,background-color] duration-150 hover:border-white/20 hover:border-l-accent hover:bg-white/[0.09] max-[600px]:text-[13px] ${
+                selected ? "border-white/20 border-l-accent bg-white/[0.09]" : "border-l-[#737b6d]"
+              }`}
               onClick={() => setSelected(true)}
               aria-pressed={selected}
               aria-label="Select sample passage to capture"
             >
               {capturedText}
-            </button>
-            <p className="capture-demo-copy capture-demo-copy-last">
+              <span className="mt-[7px] block font-sans text-[10px] text-[#c4cfb2] opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-aria-pressed:opacity-100" aria-hidden="true">
+                Select to capture ↗
+              </span>
+            </Button>
+            <p className="mt-[13px] max-w-[450px] font-serif text-sm leading-[1.75] text-secondary max-[600px]:text-[13px]">
               Keep the idea, keep its source, and bring it back when you need it.
             </p>
             {selected && (
-              <div className="capture-demo-popup" role="group" aria-label="Save selected text">
-                <div className="capture-demo-popup-header">
-                  <span className="capture-demo-mark">K</span>
+              <div className="absolute right-[13px] top-[58px] z-[3] w-[min(290px,calc(100%-24px))] animate-popup-in rounded-lg border border-line-strong bg-[rgba(27,30,36,0.96)] p-[13px] shadow-[0_18px_42px_rgba(0,0,0,0.5)] backdrop-blur-[18px] max-[960px]:w-[260px] max-[600px]:relative max-[600px]:right-auto max-[600px]:top-auto max-[600px]:mt-[13px] max-[600px]:w-full motion-reduce:animate-none" role="group" aria-label="Save selected text">
+                <div className="flex items-center gap-[9px] border-b border-line pb-[10px]">
+                  <span className="grid size-[21px] shrink-0 place-items-center rounded-[5px] border border-[rgba(200,223,168,0.22)] bg-[#222720] text-[8px] font-bold text-accent" aria-hidden="true">K</span>
                   <div>
-                    <strong>Save to Knowledge Capture</strong>
-                    <small>Selected text · fieldnotes.example</small>
+                    <strong className="block text-xs font-semibold text-[#e7e9e1]">Save selected passage</strong>
+                    <small className="mt-[3px] block text-[10px] text-[#899084]">From fieldnotes.example</small>
                   </div>
                 </div>
-                <p className="capture-demo-workspace-label">CHOOSE A WORKSPACE</p>
-                <div className="capture-demo-workspaces">
+                <p className="mt-[11px] font-mono text-[10px] font-medium tracking-[0.08em] text-secondary">CHOOSE A WORKSPACE</p>
+                <div className="mt-[6px] grid gap-[3px]">
                   {workspaces.map((item) => (
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       key={item}
-                      className={workspace === item ? "capture-demo-workspace selected" : "capture-demo-workspace"}
+                      className={`grid h-auto min-h-[34px] w-full grid-cols-[20px_minmax(0,1fr)_14px] justify-start gap-2 rounded-[5px] border px-[7px] text-left text-[11px] text-[#b9bdb3] transition-[border-color,background-color,color] duration-[140ms] hover:border-white/[0.14] hover:bg-glass-raised hover:text-foreground ${
+                        workspace === item ? "border-white/[0.14] bg-glass-raised text-foreground" : "border-transparent bg-transparent"
+                      }`}
                       onClick={() => setWorkspace(item)}
                       aria-pressed={workspace === item}
                     >
-                      <span className="capture-demo-workspace-icon" aria-hidden="true">
+                      <span className="grid size-[19px] place-items-center rounded bg-[#262a24] text-[10px] font-semibold text-secondary" aria-hidden="true">
                         {item === "AI & Machine Learning" ? "A" : item === "Backend Development" ? "B" : "R"}
                       </span>
                       {item}
-                      <span className="capture-demo-workspace-check" aria-hidden="true">
+                      <span className="text-center text-[10px] text-accent" aria-hidden="true">
                         {workspace === item ? "✓" : ""}
                       </span>
-                    </button>
+                    </Button>
                   ))}
                 </div>
-                <button
+                <Button
                   type="button"
-                  className="capture-demo-save"
+                  className="mt-[9px] h-[35px] w-full rounded-[5px] border border-accent bg-accent text-[11px] font-semibold text-accent-ink hover:bg-[#d0dac0] disabled:cursor-wait"
                   onClick={saveCapture}
                   disabled={saving}
                   aria-live="polite"
                 >
                   {saving ? (
                     <>
-                      <span className="capture-demo-spinner" aria-hidden="true" />
-                      Saving capture…
+                      <span className="size-[10px] animate-spin rounded-full border border-[rgba(26,33,19,0.3)] border-t-accent-ink [animation-duration:600ms] motion-reduce:animate-none" aria-hidden="true" />
+                      Saving…
                     </>
                   ) : (
                     <>Save capture <span aria-hidden="true">↗</span></>
                   )}
-                </button>
-                <p className="capture-demo-local-note">Preview only · nothing is saved to an account</p>
+                </Button>
+                <p className="mt-2 text-center text-[10px] text-[#858b80]">A local preview · no account needed</p>
               </div>
             )}
           </article>
-          <aside className="capture-demo-side-note" aria-hidden="true">
-            <span>TRY IT</span>
-            <p>Click the passage to start a capture.</p>
-            <div className="capture-demo-side-rule" />
-            <p className="capture-demo-side-source">Source stays attached<br />to every capture.</p>
+          <aside className="mr-[14px] self-center border-l border-white/10 py-[9px] pl-[13px] max-[600px]:hidden" aria-hidden="true">
+            <span className="font-mono text-[10px] font-medium tracking-[0.1em] text-[#c4cfb2]">TRY IT</span>
+            <p className="mt-2 text-[11px] leading-[1.6] text-secondary">Choose the passage you want to keep.</p>
+            <div className="mt-3 h-px w-[21px] bg-white/[0.17]" />
+            <p className="mt-2 text-[10px] leading-[1.6] text-muted">The original source<br />stays attached.</p>
           </aside>
         </div>
-      ) : (
-        <section className="capture-demo-library" aria-label="Demo knowledge dashboard">
-          <aside className="capture-demo-sidebar">
-            <p className="capture-demo-sidebar-label">YOUR LIBRARY</p>
-            <button
+      </TabsContent>
+      <TabsContent value="dashboard" className="m-0">
+        <section className="grid min-h-[440px] animate-scene-in grid-cols-[175px_minmax(0,1fr)] bg-white/[0.02] max-[600px]:min-h-[360px] max-[600px]:grid-cols-[107px_minmax(0,1fr)] max-[370px]:grid-cols-[93px_minmax(0,1fr)] motion-reduce:animate-none" aria-label="Demo knowledge workspace">
+          <aside className="border-r border-line bg-white/[0.025] px-[11px] py-5 max-[600px]:px-[6px] max-[600px]:py-4">
+            <p className="px-2 font-mono text-[10px] font-medium tracking-[0.09em] text-muted">LIBRARY</p>
+            <Button
               type="button"
-              className={`capture-demo-all-captures ${showAllCaptures ? "active" : ""}`}
+              variant="ghost"
+              className={`mt-[6px] h-auto min-h-[31px] w-full justify-start gap-2 rounded-[5px] border px-[7px] text-left text-[11px] text-secondary transition-colors duration-[140ms] hover:bg-glass-raised hover:text-foreground max-[600px]:gap-1 max-[600px]:px-1 max-[600px]:text-[8px] ${
+                showAllCaptures ? "bg-glass-raised text-foreground" : "border-transparent bg-transparent"
+              }`}
               onClick={() => setShowAllCaptures(true)}
             >
               <span aria-hidden="true">▤</span>
               All captures
-              <small>{saved ? "1" : "0"}</small>
-            </button>
-            <p className="capture-demo-sidebar-label capture-demo-workspaces-label">WORKSPACES</p>
+              <small className="ml-auto text-[7px] text-[#a5b494]">{saved ? "1" : "0"}</small>
+            </Button>
+            <p className="mt-[19px] px-2 font-mono text-[10px] font-medium tracking-[0.09em] text-muted">WORKSPACES</p>
             {workspaces.map((item) => (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 key={item}
-                className={`capture-demo-sidebar-workspace ${!showAllCaptures && dashboardWorkspace === item ? "active" : ""}`}
+                className={`mt-[6px] h-auto min-h-[31px] w-full justify-start gap-2 rounded-[5px] border px-[7px] text-left text-[11px] text-secondary transition-colors duration-[140ms] hover:bg-glass-raised hover:text-foreground max-[600px]:gap-1 max-[600px]:px-1 max-[600px]:text-[8px] ${
+                  !showAllCaptures && dashboardWorkspace === item ? "bg-glass-raised text-foreground" : "border-transparent bg-transparent"
+                }`}
                 onClick={() => {
                   setDashboardWorkspace(item);
                   setShowAllCaptures(false);
@@ -211,58 +228,62 @@ export default function ProductDemo() {
               >
                 <span aria-hidden="true">◫</span>
                 {item}
-                {saved && savedWorkspace === item && <small>1</small>}
-              </button>
+                {saved && savedWorkspace === item && <small className="ml-auto text-[7px] text-[#a5b494]">1</small>}
+              </Button>
             ))}
           </aside>
-          <div className="capture-demo-library-main">
-            <div className="capture-demo-library-heading">
+          <div className="relative min-w-0 p-6 max-[600px]:px-[10px] max-[600px]:py-4">
+            <div className="flex items-center justify-between gap-[9px] border-b border-line pb-[13px]">
               <div>
-                <p>DEMO WORKSPACE</p>
-                <h2>{showAllCaptures ? "All captures" : dashboardWorkspace}</h2>
+                <p className="font-mono text-[10px] font-medium tracking-[0.08em] text-muted">YOUR WORKSPACE</p>
+                <h2 className="mt-[5px] max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-lg font-semibold tracking-[-0.025em] text-foreground max-[600px]:text-sm max-[370px]:text-[13px]">
+                  {showAllCaptures ? "All captures" : dashboardWorkspace}
+                </h2>
               </div>
-              <span className="capture-demo-count">
+              <span className="shrink-0 whitespace-nowrap rounded-full border border-line px-2 py-[5px] text-[10px] text-[#a1a69b]">
                 {saved && (showAllCaptures || dashboardWorkspace === savedWorkspace)
                   ? "1 capture"
                   : "No captures"}
               </span>
             </div>
             {saved && (showAllCaptures || dashboardWorkspace === savedWorkspace) ? (
-              <article className="capture-demo-capture-card">
-                <div className="capture-demo-capture-topline">
-                  <span className="capture-demo-capture-kind">SELECTED TEXT</span>
-                  <span className="capture-demo-saved-badge"><span /> Saved</span>
+              <article className="mt-4 animate-scene-in rounded-md border border-white/[0.11] bg-white/[0.045] p-[14px] max-[600px]:p-[9px] motion-reduce:animate-none">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-medium tracking-[0.08em] text-[#b6c69d]">SELECTED TEXT</span>
+                  <span className="flex items-center gap-[5px] text-[10px] text-[#c4d4ae]"><span className="size-[5px] rounded-full bg-accent" /> Saved</span>
                 </div>
-                <blockquote>“{capturedText}”</blockquote>
-                <div className="capture-demo-capture-source">
-                  <span className="capture-demo-source-icon">F</span>
+                <blockquote className="mt-3 font-serif text-sm leading-[1.55] text-[#e0e2d9] max-[600px]:text-[13px]">“{capturedText}”</blockquote>
+                <div className="mt-[14px] grid grid-cols-[21px_minmax(0,1fr)_15px] items-center gap-[9px] border-t border-line pt-[10px] max-[600px]:gap-[5px]">
+                  <span className="grid size-[19px] place-items-center rounded-full border border-[rgba(200,223,168,0.2)] bg-[#222720] font-serif text-[8px] text-accent">F</span>
                   <div>
-                    <strong>{articleTitle}</strong>
-                    <small>fieldnotes.example</small>
+                    <strong className="block overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-semibold text-[#cbd0c5] max-[600px]:text-[9px]">{articleTitle}</strong>
+                    <small className="mt-1 block text-[10px] text-[#858b80]">fieldnotes.example</small>
                   </div>
-                  <span className="capture-demo-source-link" aria-hidden="true">↗</span>
+                  <span className="text-[9px] text-[#92988d]" aria-hidden="true">↗</span>
                 </div>
               </article>
             ) : (
-              <div className="capture-demo-empty">
-                <span aria-hidden="true">⌕</span>
+              <div className="flex min-h-[205px] flex-col items-center justify-center text-center text-[11px] text-secondary">
+                <span className="text-[23px] text-[#aab69b]" aria-hidden="true">⌕</span>
                 <p>No captures in this workspace yet.</p>
-                <button type="button" onClick={() => setView("article")}>
+                <Button type="button" variant="link" size="sm" className="mt-[9px] h-auto p-0 text-[10px] text-accent" onClick={() => setView("article")}>
                   Back to the article
-                </button>
+                </Button>
               </div>
             )}
             {saved && (
-              <div className="capture-demo-toast" role="status">
-                <span aria-hidden="true">✓</span> Capture saved to {savedWorkspace}
+              <div className="absolute bottom-[13px] right-[15px] flex animate-scene-in items-center gap-[6px] rounded-[5px] border border-[rgba(200,223,168,0.18)] bg-[#1b2117] px-[9px] py-[7px] text-[10px] text-[#cedbbc] max-[600px]:bottom-[6px] max-[600px]:right-[6px] max-[600px]:text-[9px] motion-reduce:animate-none" role="status">
+                <span className="grid size-[13px] place-items-center rounded-full bg-[#2a3421] text-[8px] text-accent" aria-hidden="true">✓</span>
+                Capture saved to {savedWorkspace}
               </div>
             )}
           </div>
         </section>
-      )}
-      <div className="capture-demo-footnote">
-        <span><span className="capture-demo-status-dot" /> SIMULATED PREVIEW</span>
-        <span>Local demo data only</span>
+      </TabsContent>
+      </Tabs>
+      <div className="flex min-h-[30px] items-center justify-between border-t border-white/[0.08] bg-[#111310] px-[14px] font-mono text-[9px] tracking-[0.035em] text-muted">
+        <span className="flex items-center gap-[7px] text-[#b4c29f]"><span className="size-[5px] rounded-full bg-accent" /> LOCAL DEMO</span>
+        <span>Sample content only</span>
       </div>
     </div>
   );

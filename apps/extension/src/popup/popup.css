@@ -21,3 +21,29 @@ p {
   font-size: 0.875rem;
   line-height: 1.4;
 }
+
+.account-id {
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+}
+
+button {
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 0;
+  border-radius: 0.375rem;
+  color: #ffffff;
+  background: #2563eb;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.error {
+  margin-top: 0.75rem;
+  color: #b91c1c;
+}

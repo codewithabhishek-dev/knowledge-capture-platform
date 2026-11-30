@@ -1,0 +1,86 @@
+"""Extension OAuth authorization and session endpoints."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from knowledge_capture.api.dependencies import ExtensionPrincipal, get_extension_principal
+from knowledge_capture.core.security import AuthenticatedUser, get_current_user
+from knowledge_capture.db.session import get_db
+from knowledge_capture.schemas.extension_auth import (
+    ExtensionAuthorizeRequest,
+    ExtensionAuthorizeResponse,
+    ExtensionDenyRequest,
+    ExtensionLogoutRequest,
+    ExtensionLogoutResponse,
+    ExtensionRefreshRequest,
+    ExtensionSessionResponse,
+    ExtensionTokenRequest,
+    ExtensionTokenResponse,
+)
+from knowledge_capture.services.extension_auth import (
+    create_authorization,
+    deny_authorization,
+    exchange_authorization_code,
+    revoke_extension_session,
+    rotate_refresh_token,
+)
+
+router = APIRouter()
+
+
+@router.post("/authorize", response_model=ExtensionAuthorizeResponse)
+async def authorize_extension(
+    request: ExtensionAuthorizeRequest,
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ExtensionAuthorizeResponse:
+    return await create_authorization(db, user, request)
+
+
+@router.post("/deny")
+async def deny_extension(
+    request: ExtensionDenyRequest,
+    _user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+) -> dict[str, str]:
+    return {"redirect_url": deny_authorization(request)}
+
+
+@router.post("/token", response_model=ExtensionTokenResponse)
+async def exchange_token(
+    request: ExtensionTokenRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ExtensionTokenResponse:
+    return await exchange_authorization_code(db, request)
+
+
+@router.post("/refresh", response_model=ExtensionTokenResponse)
+async def refresh_token(
+    request: ExtensionRefreshRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ExtensionTokenResponse:
+    return await rotate_refresh_token(db, request.refresh_token, request.client_id)
+
+
+@router.post("/logout", response_model=ExtensionLogoutResponse)
+async def logout_extension(
+    request: ExtensionLogoutRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ExtensionLogoutResponse:
+    revoked = await revoke_extension_session(db, request.refresh_token, request.client_id)
+    return ExtensionLogoutResponse(revoked=revoked)
+
+
+@router.get("/session", response_model=ExtensionSessionResponse)
+async def get_extension_session(
+    principal: Annotated[ExtensionPrincipal, Depends(get_extension_principal)],
+) -> ExtensionSessionResponse:
+    if "capture:read" not in principal.scope.split():
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient scope")
+    return ExtensionSessionResponse(
+        user_id=str(principal.user_id),
+        session_id=str(principal.session_id),
+        client_id=principal.client_id,
+        scope=principal.scope,
+    )

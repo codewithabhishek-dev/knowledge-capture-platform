@@ -3,7 +3,16 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -50,6 +59,18 @@ class ExtensionAuthorizationCode(Base):
 
     __table_args__ = (
         UniqueConstraint("code_hash", name="uq_ext_auth_codes_code_hash"),
+        CheckConstraint(
+            "code_hash ~ '^[0-9a-f]{64}$'",
+            name="ck_ext_auth_codes_code_hash_sha256_hex",
+        ),
+        CheckConstraint(
+            "code_challenge_method = 'S256' AND code_challenge ~ '^[A-Za-z0-9_-]{43}$'",
+            name="ck_ext_auth_codes_pkce_s256",
+        ),
+        CheckConstraint(
+            "expires_at > created_at",
+            name="ck_ext_auth_codes_expires_after_created",
+        ),
         Index("idx_ext_auth_codes_user", "user_id"),
         Index("idx_ext_auth_codes_expires", "expires_at"),
     )

@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,8 +15,10 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str | None = None
     SUPABASE_URL: str = ""
-    SUPABASE_ANON_KEY: str = ""
+    # Public client key for Supabase Auth; Auth itself validates access tokens.
+    SUPABASE_PUBLISHABLE_KEY: str = ""
     SUPABASE_SERVICE_ROLE_KEY: str = ""
+    EXTENSION_CLIENTS: dict[str, str] = Field(default_factory=dict)
 
     SECRET_KEY: str | None = None
     ALGORITHM: str = "HS256"
