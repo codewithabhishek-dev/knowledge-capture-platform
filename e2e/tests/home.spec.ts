@@ -2,10 +2,16 @@ import { expect, test } from "@playwright/test";
 
 test("the web app serves its project landing page", async ({ page }) => {
   await page.goto("/");
+  const hero = page.getByRole("region", {
+    name: /keep what matters.*find it when it counts/i,
+  });
+
   await expect(
-    page.getByRole("heading", { name: "Keep the good bits." })
+    hero.getByRole("heading", {
+      name: /keep what matters.*find it when it counts/i,
+    })
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: /get started with knowledge capture/i })).toHaveAttribute(
+  await expect(hero.getByRole("link", { name: "Get started" })).toHaveAttribute(
     "href",
     "/auth/register"
   );
