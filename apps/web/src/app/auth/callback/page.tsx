@@ -20,13 +20,12 @@ function AuthCallbackContent() {
   const code = searchParams.get("code");
   const next = safeInternalPath(searchParams.get("next"));
   const [error, setError] = useState("");
-  const supabase = createSupabaseBrowserClient();
 
   useEffect(() => {
     let active = true;
     if (!code) return () => { active = false; };
 
-    supabase.auth
+    createSupabaseBrowserClient().auth
       .exchangeCodeForSession(code)
       .then(({ error: exchangeError }) => {
         if (!active) return;
@@ -43,7 +42,7 @@ function AuthCallbackContent() {
     return () => {
       active = false;
     };
-  }, [code, next, router, supabase]);
+  }, [code, next, router]);
 
   const displayError = error || (!code ? "The sign-in link is missing its verification code." : "");
 

@@ -1,0 +1,73 @@
+# Knowledge Capture Platform — production-like stack (default).
+#
+#   cp .env.example .env                             # set public frontend values
+#   docker compose up --build
+#   docker compose up -d
+#
+# Development (hot reload) layers docker-compose.dev.yml on top of this file.
+# PostgreSQL and Auth are provided by Supabase; no database container is run.
+
+# Shared log settings: rotate json logs so `docker compose logs` stays usable
+# without filling the disk (3 files x 10 MB per container).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  api:
+    image: knowledge-capture/api:latest
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    # Secrets (DATABASE_URL, Supabase keys, SECRET_KEY) are injected at runtime
+    # from the git-ignored backend/.env; they are never copied into the image.
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      # Overrides .env: RELOAD also controls SQLAlchemy SQL echo, so keep it off.
+      RELOAD: "false"
+    # Browser-facing: the web app's client code calls the API directly from the
+    # user's browser via NEXT_PUBLIC_API_URL (http://localhost:8000/api/v1).
+    ports:
+      - "8000:8000"
+    networks:
+      - app
+    restart: unless-stopped
+    logging: *default-logging
+    # Health check is defined in backend/Dockerfile (GET /health).
+
+  web:
+    image: knowledge-capture/web:latest
+    build:
+      # Repository root: the app depends on the @knowledge-capture/shared workspace package.
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: production
+      # Compose interpolates these from the shell or the repository-root .env.
+      # NEXT_PUBLIC_* values are embedded in the browser bundle at build time;
+      # never pass a Supabase service-role/secret key or other private credential.
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?Set NEXT_PUBLIC_SUPABASE_URL in the root .env}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?Set NEXT_PUBLIC_SUPABASE_ANON_KEY in the root .env}
+        # Must be reachable from the browser, so it is the host-published port,
+        # not the Compose-internal address http://api:8000.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+    ports:
+      - "3000:3000"
+    networks:
+      - app
+    # Start the UI only once the API it talks to is healthy.
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+    # Health check is defined in apps/web/Dockerfile (GET /).
+
+networks:
+  app:
+    name: knowledge-capture

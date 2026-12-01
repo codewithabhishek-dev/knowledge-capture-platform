@@ -1,6 +1,6 @@
 .git
-__pycache__/
-*.py[cod]
+**/__pycache__/
+**/*.py[cod]
 .venv/
 venv/
 .env*
@@ -13,3 +13,5 @@ htmlcov/
 .DS_Store
 Thumbs.db
 *.log
+.mypy_cache/
+.ruff_cache/

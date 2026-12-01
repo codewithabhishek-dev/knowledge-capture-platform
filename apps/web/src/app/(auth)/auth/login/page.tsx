@@ -25,9 +25,9 @@ function LoginContent() {
   const [error, setError] = useState("");
   const [checkingSession, setCheckingSession] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const supabase = createSupabaseBrowserClient();
 
   useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
     let active = true;
     supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!active) return;
@@ -53,7 +53,7 @@ function LoginContent() {
       active = false;
       data.subscription.unsubscribe();
     };
-  }, [nextPath, router, supabase]);
+  }, [nextPath, router]);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -61,7 +61,7 @@ function LoginContent() {
     setError("");
 
     try {
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { error: signInError } = await createSupabaseBrowserClient().auth.signInWithPassword({
         email,
         password,
       });

@@ -9,11 +9,9 @@ export default function AppPage() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const supabase = createSupabaseBrowserClient();
-
   useEffect(() => {
     const fetchWorkspaces = async () => {
-      const { data } = await supabase
+      const { data } = await createSupabaseBrowserClient()
         .from("workspaces")
         .select("*")
         .order("created_at", { ascending: false });
@@ -22,7 +20,7 @@ export default function AppPage() {
     };
 
     fetchWorkspaces();
-  }, [supabase]);
+  }, []);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">

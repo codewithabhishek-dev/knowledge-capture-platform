@@ -1,0 +1,44 @@
+# Build context for apps/web/Dockerfile (repository root).
+# The backend uses its own context and backend/.dockerignore.
+
+# VCS, editors, CI
+.git
+.github
+.vscode
+.idea
+**/.DS_Store
+
+# Secrets: never send local env files into a build context
+**/.env
+**/.env.*
+!**/.env.example
+
+# JavaScript dependencies and build output (rebuilt inside the image)
+**/node_modules
+**/.next
+**/dist
+**/out
+**/.pnpm-store
+**/*.tsbuildinfo
+
+# Python environments and caches
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+
+# Tests, coverage, logs
+**/coverage
+**/.coverage
+**/htmlcov
+test-results
+playwright-report
+e2e
+**/*.log
+
+# Not needed by the frontend image
+backend
+infra
+docs
