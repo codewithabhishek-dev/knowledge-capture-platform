@@ -25,9 +25,9 @@ function RegisterContent() {
   const [checkingSession, setCheckingSession] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [confirmationSent, setConfirmationSent] = useState(false);
-  const supabase = createSupabaseBrowserClient();
 
   useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
     let active = true;
     supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!active) return;
@@ -53,7 +53,7 @@ function RegisterContent() {
       active = false;
       data.subscription.unsubscribe();
     };
-  }, [nextPath, router, supabase]);
+  }, [nextPath, router]);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -68,7 +68,7 @@ function RegisterContent() {
     const callbackUrl = new URL("/auth/callback", window.location.origin);
     callbackUrl.searchParams.set("next", nextPath);
     try {
-      const { data, error: signUpError } = await supabase.auth.signUp({
+      const { data, error: signUpError } = await createSupabaseBrowserClient().auth.signUp({
         email,
         password,
         options: { emailRedirectTo: callbackUrl.toString() },

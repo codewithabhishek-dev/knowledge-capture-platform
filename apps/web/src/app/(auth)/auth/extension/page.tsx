@@ -41,11 +41,11 @@ function ExtensionAuthorizationContent({ serializedParams }: { serializedParams:
   const [loading, setLoading] = useState(!requestError);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const supabase = createSupabaseBrowserClient();
 
   useEffect(() => {
     if (requestError || !hasRequest) return;
 
+    const supabase = createSupabaseBrowserClient();
     let active = true;
     supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!active) return;
@@ -71,7 +71,7 @@ function ExtensionAuthorizationContent({ serializedParams }: { serializedParams:
       active = false;
       data.subscription.unsubscribe();
     };
-  }, [hasRequest, requestError, serializedParams, supabase]);
+  }, [hasRequest, requestError, serializedParams]);
 
   const submitDecision = async (decision: "approve" | "deny") => {
     if (!request) return;
@@ -79,7 +79,7 @@ function ExtensionAuthorizationContent({ serializedParams }: { serializedParams:
     setError("");
 
     try {
-      const { data, error: sessionError } = await supabase.auth.getSession();
+      const { data, error: sessionError } = await createSupabaseBrowserClient().auth.getSession();
       const accessToken = data.session?.access_token;
       if (sessionError || !accessToken) {
         setUserEmail(null);

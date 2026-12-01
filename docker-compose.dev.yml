@@ -1,0 +1,30 @@
+# Development override — only what differs from docker-compose.yml.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+#
+# Source directories are bind-mounted for hot reload; dependencies stay inside
+# the image (never mounted from the host).
+
+services:
+  api:
+    image: knowledge-capture/api:dev
+    build:
+      target: development # editable install, dev tools, uvicorn --reload
+    environment:
+      RELOAD: "true"
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/alembic:/app/alembic
+      - ./backend/tests:/app/tests
+
+  web:
+    image: knowledge-capture/web:dev
+    build:
+      target: development # `next dev` reads NEXT_PUBLIC_* at runtime, so no build args needed
+    env_file:
+      - path: ./apps/web/.env
+        required: false
+    volumes:
+      - ./apps/web/src:/app/apps/web/src
+      - ./apps/web/public:/app/apps/web/public
+      - ./packages/shared/src:/app/packages/shared/src

@@ -21,9 +21,9 @@ export default function AppLayout({
   const [loading, setLoading] = useState(true);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
-  const supabase = createSupabaseBrowserClient();
 
   useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
     let active = true;
     const next = pathname.startsWith("/app") ? pathname : "/app";
     const loginPath = `/auth/login?next=${encodeURIComponent(next)}`;
@@ -64,13 +64,13 @@ export default function AppLayout({
       active = false;
       data.subscription.unsubscribe();
     };
-  }, [pathname, router, supabase]);
+  }, [pathname, router]);
 
   const handleSignOut = async () => {
     setSigningOut(true);
     setSignOutError("");
     try {
-      const { error } = await supabase.auth.signOut();
+      const { error } = await createSupabaseBrowserClient().auth.signOut();
       if (error) {
         setSignOutError("We could not sign you out. Please try again.");
         return;
