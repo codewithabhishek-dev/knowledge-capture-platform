@@ -38,6 +38,7 @@ class CaptureTag(Base):
             ["capture_id", "user_id"],
             ["captures.id", "captures.user_id"],
             name="fk_capture_tags_capture_owner",
+            ondelete="CASCADE",
         ),
         # Composite foreign key: tag ownership
         # Local columns: tag_id, user_id
@@ -47,6 +48,7 @@ class CaptureTag(Base):
             ["tag_id", "user_id"],
             ["tags.id", "tags.user_id"],
             name="fk_capture_tags_tag_owner",
+            ondelete="CASCADE",
         ),
         # Additional index for retrieving captures associated with a particular tag
         # Name: idx_capture_tags_tag_capture

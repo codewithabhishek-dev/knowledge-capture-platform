@@ -6,11 +6,9 @@ import hmac
 import re
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode, urlsplit, urlunsplit
-from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from knowledge_capture.core.config import settings
@@ -24,7 +22,6 @@ from knowledge_capture.core.security import AuthenticatedUser
 from knowledge_capture.models.extension_authorization_code import ExtensionAuthorizationCode
 from knowledge_capture.models.extension_refresh_token import ExtensionRefreshToken
 from knowledge_capture.models.extension_session import ExtensionSession
-from knowledge_capture.models.users import User
 from knowledge_capture.schemas.extension_auth import (
     ExtensionAuthorizeRequest,
     ExtensionAuthorizeResponse,
@@ -32,6 +29,7 @@ from knowledge_capture.schemas.extension_auth import (
     ExtensionTokenRequest,
     ExtensionTokenResponse,
 )
+from knowledge_capture.services.users import authenticated_user_id, ensure_user_row
 
 AUTHORIZATION_CODE_LIFETIME = timedelta(seconds=120)
 SUPPORTED_SCOPES = ("capture:read", "capture:write")
@@ -42,16 +40,14 @@ async def create_authorization(
     user: AuthenticatedUser,
     request: ExtensionAuthorizeRequest,
 ) -> ExtensionAuthorizeResponse:
-    user_id = _user_uuid(user.id)
+    user_id = authenticated_user_id(user)
     _validate_client(request.client_id, request.redirect_uri)
     scope = _validated_scope(request.scope)
     now = datetime.now(UTC)
     code = create_opaque_token()
 
     async with db.begin():
-        await db.execute(
-            insert(User).values(id=user_id).on_conflict_do_nothing(index_elements=[User.id])
-        )
+        await ensure_user_row(db, user_id)
         db.add(
             ExtensionAuthorizationCode(
                 user_id=user_id,
@@ -285,16 +281,6 @@ def _validated_scope(scope: str) -> str:
             detail="Unsupported extension scope",
         )
     return " ".join(item for item in SUPPORTED_SCOPES if item in requested)
-
-
-def _user_uuid(user_id: str) -> UUID:
-    try:
-        return UUID(user_id)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authenticated user identity is invalid",
-        ) from exc
 
 
 def _pkce_challenge(verifier: str) -> str:

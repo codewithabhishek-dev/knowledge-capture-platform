@@ -47,7 +47,7 @@ class ExtensionTokenRequest(BaseModel):
 class ExtensionRefreshRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    grant_type: Literal["refresh_token"]
+    grant_type: Literal["refresh_token"] # literal type means that the value must be exactly "refresh_token"
     refresh_token: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
     client_id: str = Field(min_length=1, max_length=64)
 

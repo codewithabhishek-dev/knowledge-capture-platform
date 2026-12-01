@@ -1,6 +1,7 @@
 """Extension refresh token model."""
 
 from datetime import datetime
+from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import (
@@ -14,7 +15,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from knowledge_capture.db.session import Base
 
@@ -29,7 +30,7 @@ class ExtensionRefreshToken(Base):
     )
     session_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("extension_sessions.id"),
+        ForeignKey("extension_sessions.id", ondelete="CASCADE"),
         nullable=False,
     )
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -46,6 +47,16 @@ class ExtensionRefreshToken(Base):
     replaced_by_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
         nullable=True,
+    )
+
+    # The token issued when this one was rotated. Only replaced_by_id is written; the
+    # composite FK fk_refresh_replacement_same_session keeps it in the same session.
+    replaced_by: Mapped[Optional["ExtensionRefreshToken"]] = relationship(
+        primaryjoin=(
+            "and_(remote(ExtensionRefreshToken.id) == foreign(ExtensionRefreshToken.replaced_by_id), "
+            "remote(ExtensionRefreshToken.session_id) == ExtensionRefreshToken.session_id)"
+        ),
+        lazy="raise",
     )
 
     __table_args__ = (

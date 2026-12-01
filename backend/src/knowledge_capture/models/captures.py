@@ -1,9 +1,11 @@
 """Capture model for knowledge capture platform."""
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import (
+    CheckConstraint,
     Computed,
     DateTime,
     ForeignKey,
@@ -16,9 +18,12 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from knowledge_capture.db.session import Base
+
+if TYPE_CHECKING:
+    from knowledge_capture.models.tag import Tag
 
 
 class Capture(Base):
@@ -31,7 +36,7 @@ class Capture(Base):
 
     user_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("users.id"),
+        ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
 
@@ -122,6 +127,16 @@ class Capture(Base):
         nullable=True,
     )
 
+    # Read-only: a capture_tags row also needs user_id, so links are created as explicit
+    # CaptureTag rows rather than by appending to this collection.
+    tags: Mapped[list["Tag"]] = relationship(
+        secondary="capture_tags",
+        primaryjoin="Capture.id == foreign(CaptureTag.capture_id)",
+        secondaryjoin="Tag.id == foreign(CaptureTag.tag_id)",
+        viewonly=True,
+        lazy="raise",
+    )
+
     __table_args__ = (
         # Composite foreign keys
         ForeignKeyConstraint(
@@ -133,6 +148,17 @@ class Capture(Base):
             ["extension_session_id", "user_id"],
             ["extension_sessions.id", "extension_sessions.user_id"],
             name="fk_captures_extension_session_owner",
+            # Deleting a session keeps its captures: clear only the session reference,
+            # never the NOT NULL user_id that shares this key (PostgreSQL 15+).
+            ondelete="SET NULL (extension_session_id)",
+        ),
+        CheckConstraint(
+            "content_format IN ('text', 'markdown', 'html')",
+            name="ck_captures_content_format",
+        ),
+        CheckConstraint(
+            "capture_type IN ('page', 'selection', 'note')",
+            name="ck_captures_capture_type",
         ),
         # Unique indexes
         Index(

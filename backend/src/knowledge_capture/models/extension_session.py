@@ -1,13 +1,18 @@
 """Extension session model."""
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from knowledge_capture.db.session import Base
+
+if TYPE_CHECKING:
+    from knowledge_capture.models.captures import Capture
+    from knowledge_capture.models.extension_refresh_token import ExtensionRefreshToken
 
 
 class ExtensionSession(Base):
@@ -20,7 +25,7 @@ class ExtensionSession(Base):
     )
     user_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("users.id"),
+        ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
     client_id: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -42,6 +47,19 @@ class ExtensionSession(Base):
         nullable=True,
     )
     revoked_reason: Mapped[str | None] = mapped_column(String(50), nullable=True)
+
+    refresh_tokens: Mapped[list["ExtensionRefreshToken"]] = relationship(
+        lazy="raise", passive_deletes=True
+    )
+    # Same overlapping-key pattern as Workspace.captures (fk_captures_extension_session_owner).
+    captures: Mapped[list["Capture"]] = relationship(
+        primaryjoin=(
+            "and_(ExtensionSession.id == foreign(Capture.extension_session_id), "
+            "ExtensionSession.user_id == Capture.user_id)"
+        ),
+        lazy="raise",
+        passive_deletes=True,
+    )
 
     __table_args__ = (
         Index("uq_ext_sessions_id_user", "id", "user_id", unique=True),

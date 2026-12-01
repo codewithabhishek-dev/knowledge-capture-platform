@@ -8,11 +8,13 @@ export interface User {
   updated_at: string;
 }
 
+/** Mirrors the backend `WorkspaceResponse` schema (`/api/v1/workspaces`). */
 export interface Workspace {
   id: string;
+  owner_user_id: string;
   name: string;
-  description?: string;
-  owner_id: string;
+  description: string | null;
+  is_default: boolean;
   created_at: string;
   updated_at: string;
 }

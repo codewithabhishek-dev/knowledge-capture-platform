@@ -110,3 +110,69 @@ token and an active database session. Returns `user_id`, `session_id`,
 
 This endpoint verifies the extension access flow. Capture creation endpoints
 are not implemented yet.
+
+## Workspaces
+
+Website endpoints. Every request needs the current Supabase access token as a
+Bearer token (missing or invalid: `401`). The owner is always the signed-in
+user: the request body cannot set `owner_user_id`, `is_default` or `id` (any
+unknown field is rejected with `422`). A workspace owned by another user
+returns the same `404` as one that does not exist.
+
+| Method | Path | Success | Errors |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/workspaces` | `201` workspace | `409` duplicate name, `422` |
+| `GET` | `/api/v1/workspaces?limit=50&offset=0` | `200` list of workspaces | `422` |
+| `GET` | `/api/v1/workspaces/{workspace_id}` | `200` workspace | `404`, `422` |
+| `PATCH` | `/api/v1/workspaces/{workspace_id}` | `200` workspace | `404`, `409` duplicate name, `422` |
+| `DELETE` | `/api/v1/workspaces/{workspace_id}` | `204` (promotes a new default if needed) | `404`, `409` workspace has captures |
+
+Create body: `name` (1–150 characters after trimming whitespace) and optional
+`description` (up to 2000 characters). Names are unique per user, ignoring case.
+
+Update body: any subset of `name` and `description`. Omitted fields are left
+unchanged; `"description": null` clears the description; `"name": null` is
+rejected.
+
+List: newest first. `limit` is 1–100 (default 50) and `offset` is 0 or more.
+
+### Default workspace
+
+`is_default` is read-only; clients cannot set it on create or update. Each user
+has at most one default workspace, enforced by the `uq_workspaces_one_default`
+partial unique index.
+
+| Action | Effect on the default |
+| --- | --- |
+| Create while the user has no default (normally their first workspace) | The new workspace becomes the default |
+| Create while a default exists | Created with `is_default: false`; the default is unchanged |
+| Delete a non-default workspace | The default is unchanged |
+| Delete the default while other workspaces exist | The oldest remaining workspace (earliest `created_at`, then lowest `id`) becomes the default, in the same transaction |
+| Delete the only workspace | Allowed; the user has no workspace until they create one, which becomes the default |
+
+### Deleting workspaces with captures
+
+Deleting a workspace that still has captures, including soft-deleted ones, is
+rejected with `409` and changes nothing: captures are never deleted implicitly,
+and no other workspace is promoted.
+
+Creates and deletes for the same user are serialized, so concurrent requests
+cannot produce two defaults or leave a user with workspaces but no default.
+Users whose workspaces predate the default rule may have no default; their
+existing workspaces are not promoted, and their next new workspace becomes the
+default.
+
+Workspace response:
+
+```json
+{
+  "id": "<uuid>",
+  "owner_user_id": "<uuid>",
+  "name": "Reading list",
+  "description": "Articles to read",
+  "is_default": false,
+  "created_at": "2026-12-01T15:30:48.633000Z",
+  "updated_at": "2026-12-01T15:30:48.633000Z"
+}
+```
+
