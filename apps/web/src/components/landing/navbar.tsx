@@ -14,46 +14,45 @@ import {
 } from "@/components/ui/sheet";
 
 const links = [
+  { label: "Home", href: "#home" },
+  { label: "About", href: "#about" },
   { label: "How it works", href: "#how-it-works" },
-  { label: "Features", href: "#features" },
-  { label: "Use cases", href: "#use-cases" },
-  { label: "FAQ", href: "#faq" },
 ];
 
 export function Navbar() {
   return (
-    <header className="landing-container landing-nav-container fixed left-1/2 top-3 z-40 -translate-x-1/2 rounded-2xl border border-border/80 bg-background/80 shadow-lg shadow-black/20 backdrop-blur-xl">
+    <header className="fixed left-1/2 top-4 z-40 w-[min(calc(100%-2rem),1160px)] -translate-x-1/2 rounded-2xl border border-border/70 bg-background/85 shadow-xl shadow-black/25 backdrop-blur-xl">
       <nav
-        className="mx-auto flex h-14 w-full items-center justify-between gap-5 px-4 sm:px-5"
+        className="flex h-[64px] w-full items-center justify-between gap-4 px-3 sm:h-[68px] sm:gap-5 sm:px-5"
         aria-label="Main navigation"
       >
-        <Link href="/" className="group inline-flex items-center gap-2.5 font-semibold tracking-tight text-foreground">
-          <span className="grid size-9 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary transition-colors group-hover:bg-primary/15">
+        <Link href="/" className="group inline-flex shrink-0 items-center gap-2.5 font-semibold tracking-tight text-foreground">
+          <span className="grid size-8 place-items-center rounded-lg border border-primary/20 bg-primary/[0.08] text-primary transition-colors group-hover:bg-primary/[0.13]">
             <BookOpenText size={18} aria-hidden="true" />
           </span>
           <span>Knowledge Capture</span>
         </Link>
 
-        <div className="hidden items-center gap-7 md:flex">
+        <div className="hidden items-center gap-8 lg:flex">
           {links.map((link) => (
-            <a key={link.href} href={link.href} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+            <a key={link.href} href={link.href} className="text-[15px] text-muted-foreground transition-colors hover:text-foreground xl:text-base">
               {link.label}
             </a>
           ))}
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
-          <Button variant="ghost" asChild>
+          <Button variant="ghost" asChild className="h-10 px-3 text-sm text-muted-foreground hover:text-foreground">
             <Link href="/auth/login">Sign in</Link>
           </Button>
-          <Button asChild className="h-10 rounded-lg px-4 shadow-sm shadow-primary/10">
+          <Button asChild className="h-10 rounded-md px-4 text-sm shadow-sm shadow-primary/10">
             <Link href="/auth/register">Get started</Link>
           </Button>
         </div>
 
         <Sheet>
           <SheetTrigger asChild>
-            <Button variant="outline" size="icon" className="md:hidden" aria-label="Open navigation">
+            <Button variant="outline" size="icon" className="size-9 border-border/70 bg-white/[0.025] md:hidden" aria-label="Open navigation">
               <Menu aria-hidden="true" />
             </Button>
           </SheetTrigger>
@@ -68,7 +67,7 @@ export function Navbar() {
             <div className="grid gap-1">
               {links.map((link) => (
                 <SheetClose asChild key={link.href}>
-                  <Button variant="ghost" asChild className="h-11 justify-start px-3 text-muted-foreground">
+                  <Button variant="ghost" asChild className="h-12 justify-start px-3 text-base text-muted-foreground">
                     <a href={link.href}>{link.label}</a>
                   </Button>
                 </SheetClose>
@@ -76,12 +75,12 @@ export function Navbar() {
             </div>
             <div className="mt-auto grid gap-2 border-t border-border pt-5">
               <SheetClose asChild>
-                <Button variant="outline" asChild className="h-11">
+                <Button variant="outline" asChild className="h-12 text-base">
                   <Link href="/auth/login">Sign in</Link>
                 </Button>
               </SheetClose>
               <SheetClose asChild>
-                <Button asChild className="h-11">
+                <Button asChild className="h-12 text-base">
                   <Link href="/auth/register">Get started</Link>
                 </Button>
               </SheetClose>

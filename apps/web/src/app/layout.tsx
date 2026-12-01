@@ -35,7 +35,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark ${geistSans.variable} ${geistMono.variable} h-full scroll-pt-[78px] antialiased max-[600px]:scroll-pt-[66px]`}
+      className={`dark ${geistSans.variable} ${geistMono.variable} h-full scroll-pt-[96px] antialiased max-[600px]:scroll-pt-[96px]`}
     >
       <body className="min-h-full flex flex-col bg-background font-sans text-foreground antialiased">
         {children}

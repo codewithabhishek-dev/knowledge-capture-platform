@@ -141,7 +141,7 @@ export default function ProductDemo() {
                   <span className="grid size-[21px] shrink-0 place-items-center rounded-[5px] border border-[rgba(200,223,168,0.22)] bg-[#222720] text-[8px] font-bold text-accent" aria-hidden="true">K</span>
                   <div>
                     <strong className="block text-xs font-semibold text-[#e7e9e1]">Save selected passage</strong>
-                    <small className="mt-[3px] block text-[10px] text-[#899084]">From fieldnotes.example</small>
+                    <small className="mt-[3px] block text-[10px] text-[#899084]">Chrome extension · fieldnotes.example</small>
                   </div>
                 </div>
                 <p className="mt-[11px] font-mono text-[10px] font-medium tracking-[0.08em] text-secondary">CHOOSE A WORKSPACE</p>
@@ -257,7 +257,11 @@ export default function ProductDemo() {
                   <span className="grid size-[19px] place-items-center rounded-full border border-[rgba(200,223,168,0.2)] bg-[#222720] font-serif text-[8px] text-accent">F</span>
                   <div>
                     <strong className="block overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-semibold text-[#cbd0c5] max-[600px]:text-[9px]">{articleTitle}</strong>
-                    <small className="mt-1 block text-[10px] text-[#858b80]">fieldnotes.example</small>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px] text-[#858b80] max-[600px]:text-[8px]">
+                      <small>fieldnotes.example</small>
+                      <span aria-hidden="true">·</span>
+                      <small>Saved just now</small>
+                    </div>
                   </div>
                   <span className="text-[9px] text-[#92988d]" aria-hidden="true">↗</span>
                 </div>

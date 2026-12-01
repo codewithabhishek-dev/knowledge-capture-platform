@@ -9,13 +9,19 @@ afterEach(cleanup);
 
 describe("public landing page", () => {
   it("shows the product story, sections, and real authentication routes", () => {
-    render(<Home />);
+    const { container } = render(<Home />);
 
-    expect(screen.getByRole("heading", { name: /keep what matters.*find it when it counts/i })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /three small steps/i })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /useful wherever curiosity takes you/i })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /a few clear answers/i })).toBeTruthy();
-    expect(screen.getByText(/does not save anything to your account/i)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /capture what matters.*keep knowledge within reach/i })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /keep the thought.*keep its context/i })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /a home for the ideas you find along the way/i })).toBeTruthy();
+    expect(screen.getByText(/nothing is saved to your account/i)).toBeTruthy();
+    expect(Array.from(container.querySelectorAll("main > section"), (section) => section.id)).toEqual([
+      "home",
+      "about",
+      "how-it-works",
+    ]);
+    expect(screen.getAllByRole("link", { name: "Home" }).some((link) => link.getAttribute("href") === "#home")).toBe(true);
+    expect(screen.getAllByRole("link", { name: "About" }).some((link) => link.getAttribute("href") === "#about")).toBe(true);
     expect(screen.getAllByRole("link", { name: /get started/i }).every((link) => link.getAttribute("href") === "/auth/register")).toBe(true);
     expect(screen.getAllByRole("link", { name: /sign in/i }).every((link) => link.getAttribute("href") === "/auth/login")).toBe(true);
   });
@@ -50,13 +56,14 @@ describe("public landing page", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /open navigation/i }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "FAQ" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "About" }).length).toBeGreaterThan(0);
   });
 
-  it("uses the FAQ accordion to clarify what is planned", async () => {
+  it("keeps the product preview inside the how-it-works section", () => {
     render(<Home />);
 
-    fireEvent.click(screen.getByRole("button", { name: /is ai organization available/i }));
-    expect(await screen.findByText(/future idea and is not part of the current product/i)).toBeTruthy();
+    const howItWorks = document.getElementById("how-it-works");
+    expect(howItWorks?.querySelector("#product-demo")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /from a useful line to a library with context/i })).toBeTruthy();
   });
 });

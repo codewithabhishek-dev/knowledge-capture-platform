@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { BookOpenText } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
 
 const footerLinks = [
+  { label: "Home", href: "#home" },
+  { label: "About", href: "#about" },
   { label: "How it works", href: "#how-it-works" },
-  { label: "Features", href: "#features" },
-  { label: "Use cases", href: "#use-cases" },
-  { label: "FAQ", href: "#faq" },
 ];
 
 export function Footer() {
@@ -21,10 +21,14 @@ export function Footer() {
           </Link>
           <p className="mt-3 text-xs leading-5 text-muted-foreground">A personal place for the passages, sources, and ideas worth returning to.</p>
         </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-3 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
           {footerLinks.map((link) => <a key={link.href} href={link.href} className="transition-colors hover:text-foreground">{link.label}</a>)}
-          <Link href="/auth/login" className="transition-colors hover:text-foreground">Sign in</Link>
-          <Link href="/auth/register" className="transition-colors hover:text-foreground">Get started</Link>
+          <Button variant="link" asChild className="h-auto px-0 py-1 text-xs text-muted-foreground hover:text-foreground">
+            <Link href="/auth/login">Sign in</Link>
+          </Button>
+          <Button variant="link" asChild className="h-auto px-0 py-1 text-xs text-muted-foreground hover:text-foreground">
+            <Link href="/auth/register">Get started</Link>
+          </Button>
         </div>
       </div>
       <p className="mt-7 text-[11px] text-muted-foreground">© 2026 Knowledge Capture</p>
