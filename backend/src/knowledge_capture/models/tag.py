@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import (
@@ -10,9 +11,12 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from knowledge_capture.db.session import Base
+
+if TYPE_CHECKING:
+    from knowledge_capture.models.captures import Capture
 
 
 class Tag(Base):
@@ -39,6 +43,15 @@ class Tag(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
+    )
+
+    # Read-only for the same reason as Capture.tags.
+    captures: Mapped[list["Capture"]] = relationship(
+        secondary="capture_tags",
+        primaryjoin="Tag.id == foreign(CaptureTag.tag_id)",
+        secondaryjoin="Capture.id == foreign(CaptureTag.capture_id)",
+        viewonly=True,
+        lazy="raise",
     )
 
     __table_args__ = (

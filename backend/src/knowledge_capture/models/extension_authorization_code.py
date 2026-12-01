@@ -29,7 +29,7 @@ class ExtensionAuthorizationCode(Base):
     )
     user_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("users.id"),
+        ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
     code_hash: Mapped[str] = mapped_column(String(64), nullable=False)

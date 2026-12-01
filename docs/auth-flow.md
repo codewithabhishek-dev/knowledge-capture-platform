@@ -104,7 +104,11 @@ session is created.
 
 The schema migration is `1c6d3a791a61`. The authorization-code constraint
 migration is `8cf352481eb7`. Workspace RLS is `b1962f7d4a31` and applies to the
-`workspaces` table. Review and approve migrations before applying them with
+`workspaces` table. `f82db8d8e6b3` makes deleting a user cascade to all of
+their rows, makes deleting an extension session clear only
+`captures.extension_session_id` (PostgreSQL 15+), and adds CHECK constraints
+for `captures.content_format` and `captures.capture_type`. Review and approve
+migrations before applying them with
 `uv run alembic upgrade head` from `backend/`.
 
 The extension session endpoint is `GET /api/v1/extension/session`. Capture

@@ -1,9 +1,21 @@
 """Tests for SQLAlchemy model registration and database relationships."""
 
-from sqlalchemy import CheckConstraint, UniqueConstraint
+import warnings
+
+import pytest
+from sqlalchemy import CheckConstraint, UniqueConstraint, inspect
+from sqlalchemy.orm import RelationshipDirection, configure_mappers
 
 import knowledge_capture.models  # noqa: F401
 from knowledge_capture.db.session import Base
+from knowledge_capture.models import (
+    Capture,
+    ExtensionRefreshToken,
+    ExtensionSession,
+    Tag,
+    User,
+    Workspace,
+)
 
 
 def test_authorization_code_constraints() -> None:
@@ -124,3 +136,110 @@ def test_composite_foreign_keys_and_capture_tag_primary_key() -> None:
         "capture_id",
         "tag_id",
     )
+
+
+def test_mappers_configure_without_overlap_warnings() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        configure_mappers()
+
+
+@pytest.mark.parametrize(
+    ("model", "name", "direction", "written_column"),
+    [
+        (User, "workspaces", RelationshipDirection.ONETOMANY, "owner_user_id"),
+        (User, "captures", RelationshipDirection.ONETOMANY, "user_id"),
+        (User, "tags", RelationshipDirection.ONETOMANY, "user_id"),
+        (User, "extension_sessions", RelationshipDirection.ONETOMANY, "user_id"),
+        (User, "extension_authorization_codes", RelationshipDirection.ONETOMANY, "user_id"),
+        (Workspace, "captures", RelationshipDirection.ONETOMANY, "workspace_id"),
+        (ExtensionSession, "refresh_tokens", RelationshipDirection.ONETOMANY, "session_id"),
+        (ExtensionSession, "captures", RelationshipDirection.ONETOMANY, "extension_session_id"),
+        (ExtensionRefreshToken, "replaced_by", RelationshipDirection.MANYTOONE, "replaced_by_id"),
+    ],
+)
+def test_relationship_writes_only_its_own_key(
+    model: type[Base], name: str, direction: RelationshipDirection, written_column: str
+) -> None:
+    relationship = inspect(model).relationships[name]
+
+    assert relationship.direction is direction
+    # Composite-key relationships must not also write user_id/session_id; one owner column
+    # written by two relationships is what SQLAlchemy's overlap warnings guard against.
+    assert [target.name for _, target in relationship.synchronize_pairs] == [written_column]
+    assert relationship.lazy == "raise"
+
+
+@pytest.mark.parametrize(
+    ("relationship_name", "owner_columns"),
+    [
+        ((Workspace, "captures"), {"owner_user_id"}),
+        ((ExtensionSession, "captures"), {"user_id"}),
+        ((ExtensionRefreshToken, "replaced_by"), {"session_id"}),
+    ],
+)
+def test_composite_relationships_join_on_owner_column(
+    relationship_name: tuple[type[Base], str], owner_columns: set[str]
+) -> None:
+    model, name = relationship_name
+    relationship = inspect(model).relationships[name]
+    joined_columns = {column.name for column in relationship.local_columns}
+
+    assert owner_columns <= joined_columns
+
+
+def test_capture_tag_links_are_read_only() -> None:
+    for model, name in ((Capture, "tags"), (Tag, "captures")):
+        relationship = inspect(model).relationships[name]
+        assert relationship.direction is RelationshipDirection.MANYTOMANY
+        assert relationship.secondary is Base.metadata.tables["capture_tags"]
+        assert relationship.viewonly
+
+
+def _foreign_key_ondelete(table_name: str, local_columns: tuple[str, ...]) -> str | None:
+    table = Base.metadata.tables[table_name]
+    constraint = next(
+        constraint
+        for constraint in table.foreign_key_constraints
+        if tuple(constraint.column_keys) == local_columns
+    )
+    return constraint.ondelete
+
+
+@pytest.mark.parametrize(
+    ("table_name", "local_columns", "ondelete"),
+    [
+        ("users", ("id",), "CASCADE"),
+        ("workspaces", ("owner_user_id",), "CASCADE"),
+        ("captures", ("user_id",), "CASCADE"),
+        ("tags", ("user_id",), "CASCADE"),
+        ("extension_sessions", ("user_id",), "CASCADE"),
+        ("extension_authorization_codes", ("user_id",), "CASCADE"),
+        ("extension_refresh_tokens", ("session_id",), "CASCADE"),
+        ("capture_tags", ("capture_id", "user_id"), "CASCADE"),
+        ("capture_tags", ("tag_id", "user_id"), "CASCADE"),
+        ("captures", ("extension_session_id", "user_id"), "SET NULL (extension_session_id)"),
+        # Deliberately unchanged: a workspace that still has captures cannot be deleted,
+        # and a rotated token's replacement is removed with its whole session.
+        ("captures", ("workspace_id", "user_id"), None),
+        ("extension_refresh_tokens", ("replaced_by_id", "session_id"), None),
+    ],
+)
+def test_foreign_key_delete_actions(
+    table_name: str, local_columns: tuple[str, ...], ondelete: str | None
+) -> None:
+    assert _foreign_key_ondelete(table_name, local_columns) == ondelete
+
+
+def test_capture_enum_check_constraints() -> None:
+    table = Base.metadata.tables["captures"]
+    checks = {
+        constraint.name: str(constraint.sqltext)
+        for constraint in table.constraints
+        if isinstance(constraint, CheckConstraint)
+    }
+
+    assert checks == {
+        "ck_captures_content_format": "content_format IN ('text', 'markdown', 'html')",
+        "ck_captures_capture_type": "capture_type IN ('page', 'selection', 'note')",
+    }
