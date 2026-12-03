@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowDown, ArrowRight } from "lucide-react";
+import { InteractiveHeroShowcase } from "@/components/landing/interactive-hero-showcase";
 import { Button } from "@/components/ui/button";
 
 export function HeroSection() {
@@ -10,7 +11,7 @@ export function HeroSection() {
       aria-labelledby="hero-title"
     >
       <div className="marketing-backdrop pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />
-      <div className="landing-container flex min-h-[100svh] flex-col items-center justify-center pb-14 pt-32 text-center sm:pb-16 sm:pt-36 lg:pt-40">
+      <div className="landing-container flex flex-col items-center pb-0 pt-32 text-center sm:pt-36 lg:pt-40">
         <p className="mb-5 font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-primary/80 sm:mb-6 sm:text-[11px]">
           Your personal library for the web
         </p>
@@ -45,6 +46,9 @@ export function HeroSection() {
         <p className="mt-7 text-[11px] tracking-wide text-muted-foreground sm:mt-8">
           A useful passage <span className="mx-2 text-primary/55">·</span> Its original source <span className="mx-2 text-primary/55">·</span> Your workspace
         </p>
+        <div className="mt-12 w-full sm:mt-16">
+          <InteractiveHeroShowcase />
+        </div>
       </div>
     </section>
   );

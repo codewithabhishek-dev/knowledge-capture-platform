@@ -1,30 +1,103 @@
-export type CaptureStatus = "unread" | "reading" | "reviewed";
-export type CapturePriority = "Low" | "Medium" | "High";
+export type CaptureStatus = "unread" | "reading" | "review" | "reviewed";
+export type CapturePriority = "Urgent" | "High" | "Medium" | "Low";
+
+export const WORKSPACES = ["Research", "Product", "Engineering notes"] as const;
+export type Workspace = (typeof WORKSPACES)[number];
+
+export type Member = { name: string; initials: string; className: string };
+export type ChecklistItem = { id: string; text: string; done: boolean };
+export type ActivityEntry = {
+  id: string;
+  who: string;
+  kind: "event" | "comment";
+  text: string;
+  when: string;
+};
 
 export type PreviewCapture = {
   id: string;
   title: string;
   excerpt: string;
   source: string;
-  workspace: string;
+  workspace: Workspace;
   priority: CapturePriority;
-  tags: string[];
-  savedAt: string;
-  unread: boolean;
   status: CaptureStatus;
-  activity: { who: string; what: string; when: string }[];
+  assignee: string;
+  labels: string[];
+  starred: boolean;
+  unread: boolean;
+  savedAt: string;
+  checklist: ChecklistItem[];
+  activity: ActivityEntry[]; // newest first
 };
 
-// Order matters: the status pill cycles through this list.
-export const STATUS_ORDER: CaptureStatus[] = ["unread", "reading", "reviewed"];
-
+// Order matters: the property pills cycle through these lists.
+export const STATUS_ORDER: CaptureStatus[] = ["unread", "reading", "review", "reviewed"];
 export const STATUS_LABEL: Record<CaptureStatus, string> = {
   unread: "Unread",
   reading: "Reading",
+  review: "In review",
   reviewed: "Reviewed",
 };
+export const PRIORITY_ORDER: CapturePriority[] = ["Urgent", "High", "Medium", "Low"];
 
-export const WORKSPACES = ["Research", "Product", "Engineering notes"] as const;
+export const MEMBERS: Member[] = [
+  { name: "You", initials: "Y", className: "bg-primary text-primary-foreground" },
+  { name: "Maya", initials: "M", className: "bg-[#4a4a9c] text-white" },
+  { name: "Dev", initials: "D", className: "bg-[#2f6f62] text-white" },
+  { name: "Sam", initials: "S", className: "bg-[#8a5a2b] text-white" },
+];
+export const LABELS = ["Idea", "Reference", "Security", "API"];
+
+/** The item that follows `current` in `order`, wrapping around. */
+export function cycle<T>(order: readonly T[], current: T): T {
+  return order[(order.indexOf(current) + 1) % order.length];
+}
+
+export const NAV_VIEWS = [
+  { key: "library", label: "Library" },
+  { key: "unread", label: "Unread" },
+  { key: "mine", label: "Assigned to me" },
+  { key: "review", label: "In review" },
+  { key: "starred", label: "Starred" },
+] as const;
+export type NavKey = (typeof NAV_VIEWS)[number]["key"];
+export type ViewKey = NavKey | Workspace;
+
+export function viewLabel(view: ViewKey): string {
+  return NAV_VIEWS.find((item) => item.key === view)?.label ?? view;
+}
+
+// One rule set for the list, the sidebar counts and keyboard navigation.
+export function matchesView(capture: PreviewCapture, view: ViewKey): boolean {
+  switch (view) {
+    case "library":
+      return true;
+    case "unread":
+      return capture.status === "unread";
+    case "mine":
+      return capture.assignee === "You";
+    case "review":
+      return capture.status === "review";
+    case "starred":
+      return capture.starred;
+    default:
+      return capture.workspace === view;
+  }
+}
+
+export const FILTERS = [
+  { key: "all", label: "All" },
+  { key: "active", label: "Active" },
+  { key: "priority", label: "Priority" },
+] as const;
+export type FilterKey = (typeof FILTERS)[number]["key"];
+
+export function matchesFilter(capture: PreviewCapture, filter: FilterKey): boolean {
+  if (filter === "active") return capture.status !== "reviewed";
+  if (filter === "priority") return capture.priority === "Urgent" || capture.priority === "High";
+  return true;
+}
 
 export const PREVIEW_CAPTURES: PreviewCapture[] = [
   {
@@ -35,13 +108,20 @@ export const PREVIEW_CAPTURES: PreviewCapture[] = [
     source: "fieldnotes.example",
     workspace: "Research",
     priority: "High",
-    tags: ["context", "notes"],
+    status: "reading",
+    assignee: "You",
+    labels: ["Idea", "Reference"],
+    starred: true,
+    unread: false,
     savedAt: "2m",
-    unread: true,
-    status: "unread",
+    checklist: [
+      { id: "a", text: "Highlight the key sentence", done: true },
+      { id: "b", text: "Add the author as a tag", done: false },
+      { id: "c", text: "Link to related notes", done: false },
+    ],
     activity: [
-      { who: "You", what: "captured this passage", when: "2m" },
-      { who: "Extension", what: "attached the source link", when: "2m" },
+      { id: "a1", who: "Extension", kind: "event", text: "attached the source link", when: "2m" },
+      { id: "a2", who: "You", kind: "event", text: "captured this passage", when: "2m" },
     ],
   },
   {
@@ -51,14 +131,20 @@ export const PREVIEW_CAPTURES: PreviewCapture[] = [
       "Store a client-generated key with each write so a retried request returns the original result instead of creating a duplicate.",
     source: "apidesign.example",
     workspace: "Engineering notes",
-    priority: "Medium",
-    tags: ["api", "reliability"],
-    savedAt: "1h",
-    unread: true,
+    priority: "Urgent",
     status: "reading",
+    assignee: "Dev",
+    labels: ["API"],
+    starred: false,
+    unread: true,
+    savedAt: "1h",
+    checklist: [
+      { id: "a", text: "Note the key format", done: true },
+      { id: "b", text: "Compare with our capture endpoint", done: false },
+    ],
     activity: [
-      { who: "You", what: "moved to Engineering notes", when: "40m" },
-      { who: "You", what: "captured this passage", when: "1h" },
+      { id: "b1", who: "Dev", kind: "comment", text: "Same idea as client_capture_id. Worth a closer read.", when: "40m" },
+      { id: "b2", who: "You", kind: "event", text: "captured this passage", when: "1h" },
     ],
   },
   {
@@ -69,13 +155,20 @@ export const PREVIEW_CAPTURES: PreviewCapture[] = [
     source: "mlweekly.example",
     workspace: "Research",
     priority: "Medium",
-    tags: ["search", "ai"],
+    status: "review",
+    assignee: "Maya",
+    labels: ["Idea"],
+    starred: false,
+    unread: true,
     savedAt: "3h",
-    unread: false,
-    status: "reviewed",
+    checklist: [
+      { id: "a", text: "Summarize in one line", done: true },
+      { id: "b", text: "Find a second source", done: true },
+      { id: "c", text: "Share with the team", done: false },
+    ],
     activity: [
-      { who: "You", what: "marked as reviewed", when: "2h" },
-      { who: "You", what: "captured this passage", when: "3h" },
+      { id: "c1", who: "Maya", kind: "event", text: "moved to review", when: "2h" },
+      { id: "c2", who: "You", kind: "event", text: "captured this passage", when: "3h" },
     ],
   },
   {
@@ -86,11 +179,17 @@ export const PREVIEW_CAPTURES: PreviewCapture[] = [
     source: "productcraft.example",
     workspace: "Product",
     priority: "Low",
-    tags: ["onboarding"],
-    savedAt: "Yesterday",
-    unread: false,
-    status: "reading",
-    activity: [{ who: "You", what: "captured this passage", when: "1d" }],
+    status: "unread",
+    assignee: "Sam",
+    labels: ["Reference"],
+    starred: false,
+    unread: true,
+    savedAt: "1d",
+    checklist: [
+      { id: "a", text: "Screenshot the example", done: false },
+      { id: "b", text: "Add to onboarding notes", done: false },
+    ],
+    activity: [{ id: "d1", who: "You", kind: "event", text: "captured this passage", when: "1d" }],
   },
   {
     id: "CAP-118",
@@ -100,13 +199,19 @@ export const PREVIEW_CAPTURES: PreviewCapture[] = [
     source: "dbsecurity.example",
     workspace: "Engineering notes",
     priority: "High",
-    tags: ["security", "database"],
-    savedAt: "2d",
-    unread: false,
     status: "reviewed",
+    assignee: "You",
+    labels: ["Security"],
+    starred: true,
+    unread: false,
+    savedAt: "2d",
+    checklist: [
+      { id: "a", text: "Read the policy examples", done: true },
+      { id: "b", text: "Check ownership filters in queries", done: true },
+    ],
     activity: [
-      { who: "You", what: "marked as reviewed", when: "1d" },
-      { who: "You", what: "captured this passage", when: "2d" },
+      { id: "e1", who: "You", kind: "event", text: "marked as reviewed", when: "1d" },
+      { id: "e2", who: "You", kind: "event", text: "captured this passage", when: "2d" },
     ],
   },
   {
@@ -117,10 +222,16 @@ export const PREVIEW_CAPTURES: PreviewCapture[] = [
     source: "teamnotes.example",
     workspace: "Product",
     priority: "Low",
-    tags: ["writing", "teams"],
-    savedAt: "4d",
-    unread: false,
     status: "unread",
-    activity: [{ who: "You", what: "captured this passage", when: "4d" }],
+    assignee: "Maya",
+    labels: ["Idea"],
+    starred: false,
+    unread: false,
+    savedAt: "4d",
+    checklist: [
+      { id: "a", text: "Draft a decision template", done: false },
+      { id: "b", text: "Try it on the next decision", done: false },
+    ],
+    activity: [{ id: "f1", who: "You", kind: "event", text: "captured this passage", when: "4d" }],
   },
 ];
