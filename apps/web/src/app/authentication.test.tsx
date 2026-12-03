@@ -90,17 +90,16 @@ describe("website authentication", () => {
     render(<RegisterPage />);
     await screen.findByRole("button", { name: /create account/i });
 
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Ada Lovelace" } });
     fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "user@example.com" },
     });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
-    fireEvent.change(screen.getByLabelText("Confirm Password"), {
-      target: { value: "password123" },
-    });
     fireEvent.click(screen.getByRole("button", { name: /create account/i }));
 
     await screen.findByText(/check your email for a confirmation link/i);
     const signUpOptions = mocks.auth.signUp.mock.calls[0][0].options;
+    expect(signUpOptions.data).toEqual({ full_name: "Ada Lovelace" });
     const callback = new URL(signUpOptions.emailRedirectTo);
     expect(callback.pathname).toBe("/auth/callback");
     expect(callback.searchParams.get("next")).toBe("/auth/extension?state=test");
