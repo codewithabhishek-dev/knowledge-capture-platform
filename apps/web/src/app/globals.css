@@ -202,6 +202,17 @@
   mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.8) 55%, transparent 100%);
 }
 
+/* Dissolves the tilted window into the page along its bottom and right edges.
+   Applied from md up, where the window is tilted; the flat mobile card stays fully usable. */
+@media (min-width: 768px) {
+  .hero-window-mask {
+    mask-image:
+      linear-gradient(to bottom, black 70%, transparent 99%),
+      linear-gradient(to right, black 82%, transparent 100%);
+    mask-composite: intersect;
+  }
+}
+
 .landing-container {
   width: min(calc(100% - 2 * clamp(20px, 5vw, 64px)), 1160px);
   margin-inline: auto;
