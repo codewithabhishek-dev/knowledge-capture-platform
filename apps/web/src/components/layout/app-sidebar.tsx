@@ -1,0 +1,74 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { BookMarked } from "lucide-react";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+} from "@/components/ui/sidebar";
+import { UserMenu } from "@/components/layout/user-menu";
+import { DASHBOARD_HOME, dashboardNavItems, isNavItemActive } from "@/lib/dashboard-navigation";
+import type { AuthenticatedUser } from "@/types/auth";
+
+interface AppSidebarProps {
+  user: AuthenticatedUser;
+  onSignOut: () => void;
+  signingOut: boolean;
+}
+
+export function AppSidebar({ user, onSignOut, signingOut }: AppSidebarProps) {
+  const pathname = usePathname();
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="lg" tooltip="Knowledge Capture" asChild>
+              <Link href={DASHBOARD_HOME}>
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                  <BookMarked className="size-4" aria-hidden="true" />
+                </div>
+                <span className="truncate font-semibold">Knowledge Capture</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu aria-label="Main navigation">
+              {dashboardNavItems.map((item) => {
+                const active = isNavItemActive(pathname, item.href);
+                return (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton asChild isActive={active} tooltip={item.title}>
+                      <Link href={item.href} aria-current={active ? "page" : undefined}>
+                        <item.icon aria-hidden="true" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter>
+        <UserMenu user={user} onSignOut={onSignOut} signingOut={signingOut} />
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  );
+}

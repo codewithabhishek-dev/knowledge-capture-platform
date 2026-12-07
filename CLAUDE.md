@@ -4,6 +4,16 @@ Working instructions for Claude Code in this repository. Facts below were
 verified against the source. When this file and the code disagree, trust the
 code and report the discrepancy.
 
+# Project Instructions
+
+Before making any changes, read the root AGENTS.md.
+
+You must follow all instructions defined in AGENTS.md,
+especially the mandatory shadcn/ui component usage rules.
+
+Do not create custom UI components when an appropriate
+shadcn/ui component is available.
+
 ## 1. Project overview
 
 A personal knowledge-capture application. Users sign in on a web application

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   extensionAuthorizationPath,
+  getAuthRouteRedirect,
   isExpectedExtensionCallback,
   safeInternalPath,
   validateExtensionAuthorization,
@@ -11,6 +12,37 @@ const state = "S".repeat(43);
 const callback = `https://${clientId}.chromiumapp.org/`;
 
 describe("safe authentication navigation", () => {
+  it("redirects authenticated users away from public pages without allowing loops", () => {
+    expect(getAuthRouteRedirect("/", new URLSearchParams(), true)).toBe("/app");
+    expect(
+      getAuthRouteRedirect(
+        "/auth/login",
+        new URLSearchParams("next=%2Fauth%2Fextension%3Fstate%3Dtest"),
+        true,
+      ),
+    ).toBe("/auth/extension?state=test");
+    expect(
+      getAuthRouteRedirect("/auth/register", new URLSearchParams("next=%2Fauth%2Flogin"), true),
+    ).toBe("/app");
+    expect(
+      getAuthRouteRedirect(
+        "/auth/login",
+        new URLSearchParams("next=https%3A%2F%2Fattacker.example"),
+        true,
+      ),
+    ).toBe("/app");
+  });
+
+  it("redirects unauthenticated protected routes to login with a safe return path", () => {
+    expect(getAuthRouteRedirect("/app/workspace", new URLSearchParams("tab=recent"), false)).toBe(
+      "/auth/login?next=%2Fapp%2Fworkspace%3Ftab%3Drecent",
+    );
+    expect(
+      getAuthRouteRedirect("/auth/extension", new URLSearchParams("state=test"), false),
+    ).toBe("/auth/login?next=%2Fauth%2Fextension%3Fstate%3Dtest");
+    expect(getAuthRouteRedirect("/", new URLSearchParams(), false)).toBeNull();
+  });
+
   it("keeps a local return path and rejects external destinations", () => {
     expect(safeInternalPath("/app?tab=recent#top")).toBe("/app?tab=recent#top");
     expect(safeInternalPath("https://attacker.example/redirect")).toBe("/app");

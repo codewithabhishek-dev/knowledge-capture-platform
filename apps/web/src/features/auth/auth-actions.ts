@@ -3,7 +3,6 @@ import type { FormValues } from "@/features/auth/validation";
 
 export type AuthResult =
   | { status: "success" }
-  | { status: "confirm-email" }
   | { status: "error"; message: string };
 
 const SERVICE_UNREACHABLE = "We could not reach the sign-in service. Check your connection and try again.";
@@ -26,13 +25,12 @@ export async function signInWithEmail(values: FormValues): Promise<AuthResult> {
   }
 }
 
-export async function signUpWithEmail(values: FormValues, nextPath: string): Promise<AuthResult> {
+export async function signUpWithEmail(values: FormValues): Promise<AuthResult> {
   try {
     const { data, error } = await createSupabaseBrowserClient().auth.signUp({
       email: values.email.trim(),
       password: values.password,
       options: {
-        emailRedirectTo: callbackUrl(nextPath),
         // Stored in Supabase user metadata; nothing in the backend reads it yet.
         data: {
           full_name: values.fullName.trim(),
@@ -41,7 +39,18 @@ export async function signUpWithEmail(values: FormValues, nextPath: string): Pro
       },
     });
     if (error) return { status: "error", message: error.message };
-    return data.session ? { status: "success" } : { status: "confirm-email" };
+    if (data.session) return { status: "success" };
+
+    const { error: signInError } = await createSupabaseBrowserClient().auth.signInWithPassword({
+      email: values.email.trim(),
+      password: values.password,
+    });
+    if (!signInError) return { status: "success" };
+
+    return {
+      status: "error",
+      message: "Account created, but email confirmation is still enabled in Supabase. Disable it in Supabase Auth settings.",
+    };
   } catch {
     return { status: "error", message: SERVICE_UNREACHABLE };
   }

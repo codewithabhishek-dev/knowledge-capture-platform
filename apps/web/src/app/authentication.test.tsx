@@ -31,6 +31,7 @@ import LoginPage from "./(auth)/auth/login/page";
 import RegisterPage from "./(auth)/auth/register/page";
 import AppLayout from "./(app)/app/layout";
 import ExtensionAuthorizationPage from "./(auth)/auth/extension/page";
+import { AuthRouteGuard } from "@/features/auth/auth-route-guard";
 
 const extensionId = "a".repeat(32);
 const extensionState = "S".repeat(43);
@@ -44,13 +45,22 @@ const extensionParams = new URLSearchParams({
   scope: "capture:read capture:write",
 });
 
+async function openSignOut() {
+  const trigger = await screen.findByRole("button", { name: "Account menu" });
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+}
+
 function installDefaultAuthMocks() {
   mocks.auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
   mocks.auth.onAuthStateChange.mockReturnValue({
     data: { subscription: { unsubscribe: vi.fn() } },
   });
   mocks.auth.signInWithPassword.mockResolvedValue({ error: null });
-  mocks.auth.signUp.mockResolvedValue({ data: { session: null }, error: null });
+  mocks.auth.signUp.mockResolvedValue({
+    data: { session: { user: { id: "user-id", email: "user@example.com" } } },
+    error: null,
+  });
   mocks.auth.exchangeCodeForSession.mockResolvedValue({ error: null });
   mocks.auth.signOut.mockResolvedValue({ error: null });
 }
@@ -63,6 +73,12 @@ beforeEach(() => {
   Object.values(mocks.auth).forEach((mock) => mock.mockReset());
   installDefaultAuthMocks();
   vi.stubGlobal("fetch", vi.fn());
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
 });
 
 afterEach(() => {
@@ -73,19 +89,24 @@ afterEach(() => {
 describe("website authentication", () => {
   it("restores a Supabase session and returns to the local requested page", async () => {
     mocks.search = "next=%2Fauth%2Fextension%3Fstate%3Dtest";
+    mocks.pathname = "/auth/login";
     mocks.auth.getSession.mockResolvedValue({
       data: { session: { user: { id: "user-id", email: "user@example.com" } } },
       error: null,
     });
 
-    render(<LoginPage />);
+    render(
+      <AuthRouteGuard>
+        <LoginPage />
+      </AuthRouteGuard>,
+    );
 
     await waitFor(() => {
       expect(mocks.router.replace).toHaveBeenCalledWith("/auth/extension?state=test");
     });
   });
 
-  it("preserves the safe return path through registration and email confirmation", async () => {
+  it("creates an account and returns to the safe requested page without email confirmation", async () => {
     mocks.search = "next=%2Fauth%2Fextension%3Fstate%3Dtest";
     render(<RegisterPage />);
     await screen.findByRole("button", { name: /create account/i });
@@ -97,12 +118,31 @@ describe("website authentication", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
     fireEvent.click(screen.getByRole("button", { name: /create account/i }));
 
-    await screen.findByText(/check your email for a confirmation link/i);
+    await waitFor(() => {
+      expect(mocks.router.replace).toHaveBeenCalledWith("/auth/extension?state=test");
+    });
     const signUpOptions = mocks.auth.signUp.mock.calls[0][0].options;
     expect(signUpOptions.data).toEqual({ full_name: "Ada Lovelace" });
-    const callback = new URL(signUpOptions.emailRedirectTo);
-    expect(callback.pathname).toBe("/auth/callback");
-    expect(callback.searchParams.get("next")).toBe("/auth/extension?state=test");
+    expect(signUpOptions).not.toHaveProperty("emailRedirectTo");
+  });
+
+  it("signs in after registration when Supabase does not return a session", async () => {
+    mocks.auth.signUp.mockResolvedValue({ data: { session: null }, error: null });
+    render(<RegisterPage />);
+    await screen.findByRole("button", { name: /create account/i });
+
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Ada Lovelace" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "user@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
+    fireEvent.click(screen.getByRole("button", { name: /create account/i }));
+
+    await waitFor(() => {
+      expect(mocks.auth.signInWithPassword).toHaveBeenCalledWith({
+        email: "user@example.com",
+        password: "password123",
+      });
+      expect(mocks.router.replace).toHaveBeenCalledWith("/app");
+    });
   });
 
   it("redirects unauthenticated app routes to login with the original path", async () => {
@@ -133,10 +173,29 @@ describe("website authentication", () => {
         <p>Private workspace</p>
       </AppLayout>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await openSignOut();
 
     expect((await screen.findByRole("alert")).textContent).toMatch(/could not sign you out/i);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("clears the website session and sends a signed-out user to the landing page", async () => {
+    mocks.auth.getSession.mockResolvedValue({
+      data: { session: { user: { id: "user-id", email: "user@example.com" } } },
+      error: null,
+    });
+
+    render(
+      <AppLayout>
+        <p>Private workspace</p>
+      </AppLayout>,
+    );
+    await openSignOut();
+
+    await waitFor(() => {
+      expect(mocks.auth.signOut).toHaveBeenCalled();
+      expect(mocks.router.replace).toHaveBeenCalledWith("/");
+    });
   });
 });
 

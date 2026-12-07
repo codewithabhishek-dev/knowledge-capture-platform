@@ -10,6 +10,12 @@ const extensionParameterNames = [
   "scope",
 ] as const;
 
+const GUEST_ONLY_PATHS = new Set(["/", "/auth/login", "/auth/register"]);
+
+export function isGuestOnlyPath(pathname: string): boolean {
+  return GUEST_ONLY_PATHS.has(pathname);
+}
+
 export function safeInternalPath(
   value: string | null | undefined,
   fallback = "/app",
@@ -27,6 +33,35 @@ export function safeInternalPath(
   } catch {
     return fallback;
   }
+}
+
+export function getAuthRouteRedirect(
+  pathname: string,
+  searchParams: URLSearchParams,
+  isAuthenticated: boolean,
+): string | null {
+  const guestOnlyPath = isGuestOnlyPath(pathname);
+  const isProtectedPath =
+    pathname === "/app" ||
+    pathname.startsWith("/app/") ||
+    pathname === "/auth/extension";
+
+  if (!isAuthenticated && isProtectedPath) {
+    const search = searchParams.toString();
+    const next = `${pathname}${search ? `?${search}` : ""}`;
+    return `/auth/login?next=${encodeURIComponent(next)}`;
+  }
+
+  if (isAuthenticated && guestOnlyPath) {
+    if (pathname === "/") return "/app";
+
+    const destination = safeInternalPath(searchParams.get("next"));
+    const destinationPath = new URL(destination, INTERNAL_ORIGIN).pathname;
+    if (isGuestOnlyPath(destinationPath)) return "/app";
+    return destination;
+  }
+
+  return null;
 }
 
 export function extensionAuthorizationPath(search: URLSearchParams): string {

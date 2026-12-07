@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { safeInternalPath } from "@/lib/auth-navigation";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { handleTabListKeyDown } from "@/lib/tab-navigation";
 import { cn } from "@/lib/utils";
 import {
@@ -29,36 +28,7 @@ export function AuthScreen({ initialMode }: { initialMode: AuthMode }) {
   const registered = searchParams.get("registered") === "true";
   const hasQueryError = searchParams.has("error");
   const [mode, setMode] = useState<AuthMode>(initialMode);
-  const [sessionError, setSessionError] = useState("");
-  const [checkingSession, setCheckingSession] = useState(true);
   const config = AUTH_MODES[mode];
-
-  // Signed-in visitors skip the form and continue to the page they asked for.
-  useEffect(() => {
-    const supabase = createSupabaseBrowserClient();
-    let active = true;
-    supabase.auth
-      .getSession()
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error) setSessionError("We could not check your sign-in status. Please try again.");
-        else if (data.session) router.replace(nextPath);
-        setCheckingSession(false);
-      })
-      .catch(() => {
-        if (!active) return;
-        setSessionError("We could not check your sign-in status. Please try again.");
-        setCheckingSession(false);
-      });
-
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) router.replace(nextPath);
-    });
-    return () => {
-      active = false;
-      data.subscription.unsubscribe();
-    };
-  }, [nextPath, router]);
 
   function switchMode(next: AuthMode) {
     if (next === mode) return;
@@ -72,13 +42,13 @@ export function AuthScreen({ initialMode }: { initialMode: AuthMode }) {
     const result =
       submitMode === "signin"
         ? await signInWithEmail(values)
-        : await signUpWithEmail(values, nextPath);
+        : await signUpWithEmail(values);
     if (result.status === "success") router.replace(nextPath);
     return result;
   }
 
   const modeIndex = AUTH_MODE_ORDER.indexOf(mode);
-  const notice = sessionError || (hasQueryError ? "Sign in could not be completed. Please try again." : "");
+  const notice = hasQueryError ? "Sign in could not be completed. Please try again." : "";
 
   return (
     <main className="grid min-h-screen lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
@@ -137,7 +107,6 @@ export function AuthScreen({ initialMode }: { initialMode: AuthMode }) {
 
             <AuthForm
               mode={mode}
-              disabled={checkingSession}
               onSubmit={handleSubmit}
               onForgotPassword={sendPasswordReset}
             />

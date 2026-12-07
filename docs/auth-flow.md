@@ -7,8 +7,9 @@ extension connects to the same account.
 
 - **Supabase Auth** signs users in to the website and manages email/password
   accounts and browser sessions.
-- **Next.js** shows the login, registration, and extension approval pages. It
-  keeps the website session in the browser and protects `/app`.
+- **Next.js** shows the login, registration, and extension approval pages. Its
+  Proxy validates the Supabase session for protected routes and redirects
+  authenticated users away from public entry pages.
 - **FastAPI** checks website sign-in tokens and manages separate extension
   sessions.
 - **The extension service worker** securely connects the extension and stores
@@ -16,6 +17,29 @@ extension connects to the same account.
 
 The website and extension have separate sessions. Signing out of the website
 does not sign the extension out.
+
+## Website routes and sessions
+
+The browser Supabase client from `@supabase/ssr` stores the website session in
+Supabase-managed cookies. The Next.js Proxy uses a request-scoped server client
+and verified claims to refresh and validate those cookies. It redirects
+unauthenticated requests for `/app` and `/auth/extension` to sign-in, and sends
+authenticated visitors from `/`, `/auth/login`, and `/auth/register` to `/app`
+or a validated local `next` path.
+
+The shared client route guard repeats the public-page redirect when navigating
+through browser history, where a previously rendered page may be restored from
+the client router cache. Signing out uses Supabase's `signOut()` to clear its
+session, then replaces the current route with `/`.
+
+The `/app` page opts out of instant-navigation validation because its client
+layout intentionally withholds page content until the browser session is
+restored.
+
+These are frontend route guards, not the authorization boundary for data.
+Backend endpoints still validate the user, and browser database access depends
+on the applicable Supabase RLS policies. The workspace RLS migration remains
+unapplied as noted below.
 
 ## How the extension connects
 
@@ -101,6 +125,9 @@ session is created.
    ```
 
 5. Add the website `/auth/callback` URL to the Supabase Auth redirect allowlist.
+6. In Supabase Dashboard, open Authentication > Providers > Email and disable
+   **Confirm email**. This project creates an authenticated session immediately
+   after registration.
 
 The schema migration is `1c6d3a791a61`. The authorization-code constraint
 migration is `8cf352481eb7`. Workspace RLS is `b1962f7d4a31` and applies to the
