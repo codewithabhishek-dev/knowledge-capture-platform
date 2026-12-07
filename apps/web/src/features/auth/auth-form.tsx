@@ -35,9 +35,6 @@ type Feedback = { mode: AuthMode; errors: FieldErrors; tone: "error" | "info"; m
 
 const NO_FEEDBACK = (mode: AuthMode): Feedback => ({ mode, errors: {}, tone: "info", message: "" });
 
-const CONFIRM_EMAIL_MESSAGE =
-  "Check your email for a confirmation link. It will return you to the page you were opening.";
-
 export function AuthForm({ mode, disabled = false, onSubmit, onForgotPassword }: AuthFormProps) {
   const config = AUTH_MODES[mode];
   const [typedValues, setValues] = useState<FormValues>(EMPTY_VALUES);
@@ -75,8 +72,6 @@ export function AuthForm({ mode, disabled = false, onSubmit, onForgotPassword }:
     setSubmitting(false);
     if (result.status === "error") {
       setFeedback({ mode, errors: {}, tone: "error", message: result.message });
-    } else if (result.status === "confirm-email") {
-      setFeedback({ mode, errors: {}, tone: "info", message: CONFIRM_EMAIL_MESSAGE });
     }
     onDone?.(result);
   }
