@@ -18,7 +18,7 @@ from knowledge_capture.models.extension_session import ExtensionSession
 extension_bearer = HTTPBearer(auto_error=False)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True) # frozen=True makes the dataclass immutable
 class ExtensionPrincipal:
     user_id: UUID
     session_id: UUID
