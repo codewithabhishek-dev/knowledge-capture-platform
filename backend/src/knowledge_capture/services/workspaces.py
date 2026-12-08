@@ -42,14 +42,15 @@ async def create_workspace(
     )
 
     try:
+        # begin() starts a transaction and commits it at the end if no errors occur.
         async with db.begin():
             await ensure_user_row(db, user_id)
             await _lock_user_workspaces(db, user_id)
             # A user's first workspace (more precisely: any created while they have no
             # default) becomes their default; an existing default is never replaced.
             workspace.is_default = not await _has_default_workspace(db, user_id)
-            db.add(workspace)
-            await db.flush()
+            db.add(workspace)  # db.add add the object to the session
+            await db.flush()  # db.flush() Only if you need generated ID before commit
             # Load server defaults (id, timestamps) before the response is built.
             await db.refresh(workspace)
     except IntegrityError as exc:

@@ -19,6 +19,26 @@ export interface Workspace {
   updated_at: string;
 }
 
+export type CaptureType = "page" | "selection" | "note";
+export type CaptureContentFormat = "text" | "markdown" | "html";
+
+/** Mirrors the backend `CaptureResponse` schema (`/api/v1/captures`). */
+export interface Capture {
+  id: string;
+  workspace_id: string;
+  client_capture_id: string | null;
+  capture_type: CaptureType;
+  content_format: CaptureContentFormat;
+  title: string;
+  content: string;
+  source_url: string | null;
+  source_domain: string | null;
+  source_title: string | null;
+  captured_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface WorkspaceMember {
   id: string;
   workspace_id: string;
