@@ -42,9 +42,8 @@ async def create_workspace(
     )
 
     try:
-        async with (
-            db.begin()
-        ):  # begin means "start a transaction" and "commit it at the end if no errors occur"
+        # begin() starts a transaction and commits it at the end if no errors occur.
+        async with db.begin():
             await ensure_user_row(db, user_id)
             await _lock_user_workspaces(db, user_id)
             # A user's first workspace (more precisely: any created while they have no
