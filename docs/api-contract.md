@@ -176,3 +176,83 @@ Workspace response:
 }
 ```
 
+## Captures
+
+Website endpoints. Every request needs the current Supabase access token as a
+Bearer token (missing or invalid: `401`). The owner is always the signed-in
+user: bodies cannot set `user_id`, `extension_session_id`, `id`, `deleted_at`
+or the derived URL columns (any unknown field is rejected with `422`).
+`extension_session_id` is always `null` for captures saved through these
+endpoints. A capture or workspace owned by another user, a missing one, and
+(for captures) a soft-deleted one all return the same `404`.
+
+| Method | Path | Success | Errors |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/captures` | `201` capture; `200` existing capture when `client_capture_id` was already used | `404` workspace, `409` key belongs to a deleted capture, `422` |
+| `GET` | `/api/v1/captures?limit=50&offset=0&workspace_id=&capture_type=` | `200` list of captures | `404` workspace, `422` |
+| `GET` | `/api/v1/captures/{capture_id}` | `200` capture | `404`, `422` |
+| `PATCH` | `/api/v1/captures/{capture_id}` | `200` capture | `404` capture or target workspace, `422` |
+| `DELETE` | `/api/v1/captures/{capture_id}` | `204` (soft delete) | `404` (including a repeated delete) |
+
+Create body:
+
+| Field | Rules |
+| --- | --- |
+| `workspace_id` | Required; must be a workspace of the signed-in user |
+| `title` | Required, 1–500 characters after trimming |
+| `content` | Required, 1–1,000,000 characters |
+| `capture_type` | `page` (default), `selection` or `note` |
+| `content_format` | `text` (default), `markdown` or `html` |
+| `source_url` | Absolute `http`/`https` URL, up to 2048 characters. Required for `page` and `selection`; optional for `note` |
+| `source_title` | Optional, up to 500 characters |
+| `client_capture_id` | Optional UUID idempotency key |
+| `captured_at` | Optional timezone-aware timestamp; defaults to the server time |
+
+The server derives `source_domain` (lowercased host) and an internal
+normalized URL (lowercased scheme and host, no fragment) from `source_url`.
+
+Update body: any subset of `workspace_id`, `capture_type`, `content_format`,
+`title`, `content`, `source_url` and `source_title`. Omitted fields are
+unchanged; `source_url` and `source_title` accept `null` to clear them; the
+other fields reject `null`. The result must still satisfy the `source_url`
+rule for its `capture_type`, otherwise `422` and nothing changes. A new
+`workspace_id` must belong to the signed-in user (`404` otherwise).
+
+List: newest first (`created_at`, then `id`). `limit` is 1–100 (default 50),
+`offset` is 0 or more. Soft-deleted captures are never listed. `workspace_id`
+must be one of the user's workspaces (`404` otherwise).
+
+### Idempotency
+
+`client_capture_id` is unique per user (index `uq_captures_user_client_id`).
+Repeating a create with the same key returns the original capture with `200`
+and writes nothing; the rest of the repeated body is ignored. Concurrent
+duplicates are resolved by the database, so exactly one row is created. Another
+user may use the same key. A key whose capture was soft-deleted returns `409`;
+use a new key. Requests without a key are never deduplicated.
+
+### Soft deletion
+
+`DELETE` sets `deleted_at` and keeps the row. Deleted captures disappear from
+list, get and update. A workspace that only holds soft-deleted captures still
+cannot be deleted (`409`, see Workspaces).
+
+Capture response (tags are not included yet):
+
+```json
+{
+  "id": "<uuid>",
+  "workspace_id": "<uuid>",
+  "client_capture_id": "<uuid or null>",
+  "capture_type": "page",
+  "content_format": "text",
+  "title": "Example",
+  "content": "Saved text",
+  "source_url": "https://example.com/a",
+  "source_domain": "example.com",
+  "source_title": "Example page",
+  "captured_at": "2026-12-01T15:30:48.633000Z",
+  "created_at": "2026-12-01T15:30:48.633000Z",
+  "updated_at": "2026-12-01T15:30:48.633000Z"
+}
+```

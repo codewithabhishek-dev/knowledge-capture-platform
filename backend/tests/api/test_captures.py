@@ -1,0 +1,151 @@
+"""Capture endpoint authentication and request validation (no database needed).
+
+Behaviour that depends on PostgreSQL (ownership scoping, idempotency, soft deletion) is
+covered in tests/integration/test_captures_api.py.
+"""
+
+from collections.abc import AsyncIterator, Iterator
+from unittest.mock import AsyncMock
+from uuid import uuid4
+
+import pytest
+from httpx import AsyncClient
+
+from knowledge_capture.core.security import AuthenticatedUser, get_current_user
+from knowledge_capture.db.session import get_db
+from knowledge_capture.main import app
+
+CAPTURE_URL = f"/api/v1/captures/{uuid4()}"
+
+
+def valid_body(**overrides: object) -> dict[str, object]:
+    return {
+        "workspace_id": str(uuid4()),
+        "title": "Title",
+        "content": "Body",
+        "source_url": "https://example.com/a",
+        **overrides,
+    }
+
+
+@pytest.fixture(autouse=True)
+def database_is_never_used() -> Iterator[AsyncMock]:
+    # Requests rejected before the handler runs must not touch any database.
+    session = AsyncMock()
+
+    async def fake_db() -> AsyncIterator[AsyncMock]:
+        yield session
+
+    app.dependency_overrides[get_db] = fake_db
+    yield session
+    assert not session.method_calls
+    app.dependency_overrides.pop(get_db, None)
+
+
+@pytest.fixture
+def signed_in() -> Iterator[None]:
+    app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
+        id=str(uuid4()), email=None
+    )
+    yield
+    app.dependency_overrides.pop(get_current_user, None)
+
+
+@pytest.mark.parametrize(
+    ("method", "url", "body"),
+    [
+        ("POST", "/api/v1/captures", valid_body()),
+        ("GET", "/api/v1/captures", None),
+        ("GET", CAPTURE_URL, None),
+        ("PATCH", CAPTURE_URL, {"title": "New"}),
+        ("DELETE", CAPTURE_URL, None),
+    ],
+)
+async def test_every_capture_endpoint_requires_a_bearer_token(
+    async_client: AsyncClient, method: str, url: str, body: dict[str, object] | None
+) -> None:
+    response = await async_client.request(method, url, json=body)
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        valid_body(capture_type="video"),
+        valid_body(content_format="pdf"),
+        valid_body(user_id=str(uuid4())),
+        valid_body(extension_session_id=str(uuid4())),
+        valid_body(id=str(uuid4())),
+        valid_body(source_url_normalized="https://example.com/a"),
+        valid_body(title=""),
+        valid_body(title="x" * 501),
+        valid_body(content=""),
+        valid_body(source_url="javascript:alert(1)"),
+        valid_body(source_url="https://example.com:notaport/"),
+        valid_body(source_url="/relative"),
+        valid_body(client_capture_id="not-a-uuid"),
+        valid_body(captured_at="2026-01-01T00:00:00"),  # naive datetime
+        valid_body(source_url=None),  # a page needs a source
+        valid_body(capture_type="selection", source_url=None),
+        {"title": "T", "content": "C"},  # no workspace
+    ],
+)
+async def test_create_rejects_invalid_or_untrusted_fields(
+    async_client: AsyncClient, signed_in: None, body: dict[str, object]
+) -> None:
+    response = await async_client.post("/api/v1/captures", json=body)
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("capture_type", ["page", "selection", "note"])
+@pytest.mark.parametrize("content_format", ["text", "markdown", "html"])
+def test_every_supported_type_and_format_is_accepted_by_the_schema(
+    capture_type: str, content_format: str
+) -> None:
+    from knowledge_capture.schemas.capture import CaptureCreateRequest
+
+    request = CaptureCreateRequest.model_validate(
+        valid_body(capture_type=capture_type, content_format=content_format)
+    )
+
+    assert request.capture_type == capture_type
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"user_id": str(uuid4())},
+        {"extension_session_id": str(uuid4())},
+        {"title": None},
+        {"content": None},
+        {"workspace_id": None},
+        {"capture_type": "video"},
+        {"content_format": "pdf"},
+        {"source_url": "ftp://example.com"},
+        {"deleted_at": "2026-01-01T00:00:00Z"},
+    ],
+)
+async def test_update_rejects_invalid_or_untrusted_fields(
+    async_client: AsyncClient, signed_in: None, body: dict[str, object]
+) -> None:
+    response = await async_client.patch(CAPTURE_URL, json=body)
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "query", ["limit=0", "limit=101", "offset=-1", "capture_type=video", "workspace_id=x"]
+)
+async def test_list_rejects_invalid_query(
+    async_client: AsyncClient, signed_in: None, query: str
+) -> None:
+    response = await async_client.get(f"/api/v1/captures?{query}")
+
+    assert response.status_code == 422
+
+
+async def test_malformed_capture_id_is_rejected(async_client: AsyncClient, signed_in: None) -> None:
+    assert (await async_client.get("/api/v1/captures/nope")).status_code == 422
