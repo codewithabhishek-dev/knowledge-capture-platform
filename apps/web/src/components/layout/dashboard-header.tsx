@@ -10,17 +10,22 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { Search } from "lucide-react";
+import { Kbd } from "@/components/layout/kbd";
+import { useShortcutLabel } from "@/components/layout/search-trigger";
+import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { DASHBOARD_HOME, getCurrentNavTitle } from "@/lib/dashboard-navigation";
 
-export function DashboardHeader() {
+export function DashboardHeader({ onOpenSearch }: { onOpenSearch: () => void }) {
+  const shortcut = useShortcutLabel();
   const pathname = usePathname();
   const title = getCurrentNavTitle(pathname);
   const isDashboardHome = pathname === DASHBOARD_HOME;
 
   return (
-    <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className="z-10 flex h-14 shrink-0 items-center gap-2 border-b border-glass-border bg-glass-surface px-4 backdrop-blur-xl">
       <div className="flex min-w-0 items-center gap-2">
         <SidebarTrigger aria-label="Toggle sidebar" className="-ml-1" />
         <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
@@ -46,6 +51,18 @@ export function DashboardHeader() {
           </BreadcrumbList>
         </Breadcrumb>
       </div>
+      <Button
+        variant="outline"
+        size="sm"
+        className="ml-auto gap-2 bg-glass-field text-muted-foreground"
+        onClick={onOpenSearch}
+        aria-label="Search"
+        aria-keyshortcuts="Control+K Meta+K"
+      >
+        <Search aria-hidden="true" />
+        <span className="hidden sm:inline">Search</span>
+        <Kbd className="hidden sm:inline-block">{shortcut}</Kbd>
+      </Button>
     </header>
   );
 }

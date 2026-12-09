@@ -177,7 +177,7 @@ function OverviewTab({ capture, onUpdate }: ShowcaseDetailProps & { capture: Pre
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <blockquote className="border-l-2 border-[#7877c6]/60 pl-3 text-[13px] leading-5 text-secondary">
+        <blockquote className="border-l-2 border-[#7877c6]/60 pl-3 text-[13px] leading-5 text-secondary-foreground">
           {capture.excerpt}
         </blockquote>
         <p className="mt-2 flex items-center gap-1.5 text-xs text-subtle">
@@ -314,7 +314,7 @@ function ActivityTab({ capture }: { capture: PreviewCapture }) {
           <span className="min-w-0 flex-1">
             <span className="text-foreground">{entry.who}</span>{" "}
             {entry.kind === "comment" ? (
-              <span className="mt-0.5 block text-secondary">{entry.text}</span>
+              <span className="mt-0.5 block text-secondary-foreground">{entry.text}</span>
             ) : (
               entry.text
             )}

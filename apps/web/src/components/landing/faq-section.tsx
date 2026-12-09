@@ -41,7 +41,7 @@ export function FaqSection() {
                 <AccordionTrigger className="py-4 text-left text-[15px] font-medium text-foreground">
                   {question}
                 </AccordionTrigger>
-                <AccordionContent className="text-sm leading-6 text-secondary">{answer}</AccordionContent>
+                <AccordionContent className="text-sm leading-6 text-secondary-foreground">{answer}</AccordionContent>
               </AccordionItem>
             ))}
           </Accordion>

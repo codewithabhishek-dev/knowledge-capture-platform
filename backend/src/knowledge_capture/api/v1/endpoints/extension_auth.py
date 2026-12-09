@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from knowledge_capture.api.dependencies import ExtensionPrincipal, get_extension_principal
+from knowledge_capture.core.rate_limit import limit_by_client_address, limit_by_user
 from knowledge_capture.core.security import AuthenticatedUser, get_current_user
 from knowledge_capture.db.session import get_db
 from knowledge_capture.schemas.extension_auth import (
@@ -29,8 +30,24 @@ from knowledge_capture.services.extension_auth import (
 
 router = APIRouter()
 
+# Limits are per minute. They sit well above normal use (a connect is a handful of requests, a
+# refresh happens about every 15 minutes) and well below what guessing or hammering needs.
+# Consent is a human action: 10 per signed-in user. The address limits are generous because
+# several people may share one address (an office); they bound unauthenticated floods, and each
+# invalid website token costs a Supabase call on /authorize.
+authorize_by_address = limit_by_client_address(60)
+authorize_by_user = limit_by_user(10)
+exchange_by_address = limit_by_client_address(10)  # one exchange per connect, plus retries
+refresh_by_address = limit_by_client_address(30)
+logout_by_address = limit_by_client_address(10)
 
-@router.post("/authorize", response_model=ExtensionAuthorizeResponse)
+
+@router.post(
+    "/authorize",
+    response_model=ExtensionAuthorizeResponse,
+    # The address check runs first, so a flood of bad tokens is stopped before any Supabase call.
+    dependencies=[Depends(authorize_by_address), Depends(authorize_by_user)],
+)
 async def authorize_extension(
     request: ExtensionAuthorizeRequest,
     user: Annotated[AuthenticatedUser, Depends(get_current_user)],
@@ -39,7 +56,7 @@ async def authorize_extension(
     return await create_authorization(db, user, request)
 
 
-@router.post("/deny")
+@router.post("/deny", dependencies=[Depends(authorize_by_address)])
 async def deny_extension(
     request: ExtensionDenyRequest,
     _user: Annotated[AuthenticatedUser, Depends(get_current_user)],
@@ -47,7 +64,11 @@ async def deny_extension(
     return {"redirect_url": deny_authorization(request)}
 
 
-@router.post("/token", response_model=ExtensionTokenResponse)
+@router.post(
+    "/token",
+    response_model=ExtensionTokenResponse,
+    dependencies=[Depends(exchange_by_address)],
+)
 async def exchange_token(
     request: ExtensionTokenRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -55,7 +76,11 @@ async def exchange_token(
     return await exchange_authorization_code(db, request)
 
 
-@router.post("/refresh", response_model=ExtensionTokenResponse)
+@router.post(
+    "/refresh",
+    response_model=ExtensionTokenResponse,
+    dependencies=[Depends(refresh_by_address)],
+)
 async def refresh_token(
     request: ExtensionRefreshRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -63,7 +88,11 @@ async def refresh_token(
     return await rotate_refresh_token(db, request.refresh_token, request.client_id)
 
 
-@router.post("/logout", response_model=ExtensionLogoutResponse)
+@router.post(
+    "/logout",
+    response_model=ExtensionLogoutResponse,
+    dependencies=[Depends(logout_by_address)],
+)
 async def logout_extension(
     request: ExtensionLogoutRequest,
     db: Annotated[AsyncSession, Depends(get_db)],

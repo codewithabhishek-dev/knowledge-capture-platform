@@ -186,6 +186,44 @@ async def test_code_exchange_consumes_code_and_issues_hashed_refresh_token() -> 
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("signing_key", [None, "", "too-short"])
+async def test_exchange_without_usable_signing_key_returns_503_and_logs_the_variable_name(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    signing_key: str | None,
+) -> None:
+    # Regression: the container had EXTENSION_JWT_SECRET but no SECRET_KEY, so every token
+    # exchange failed with an unexplained 503 after the session row was inserted.
+    monkeypatch.setattr(settings, "SECRET_KEY", signing_key)
+    now = datetime.now(UTC)
+    code = ExtensionAuthorizationCode(
+        user_id=USER_ID,
+        code_hash=hash_token("K" * 43),
+        client_id=CLIENT_ID,
+        redirect_uri=REDIRECT_URI,
+        code_challenge=extension_auth._pkce_challenge(VERIFIER),
+        code_challenge_method="S256",
+        scope="capture:read capture:write",
+        created_at=now,
+        expires_at=now + timedelta(minutes=2),
+    )
+    request = ExtensionTokenRequest(
+        grant_type="authorization_code",
+        code="K" * 43,
+        code_verifier=VERIFIER,
+        client_id=CLIENT_ID,
+        redirect_uri=REDIRECT_URI,
+    )
+
+    with caplog.at_level("ERROR"), pytest.raises(HTTPException) as error:
+        await extension_auth.exchange_authorization_code(FakeAsyncSession(code), request)
+
+    assert error.value.status_code == 503
+    assert "SECRET_KEY" in caplog.text
+    assert "too-short" not in caplog.text
+
+
+@pytest.mark.asyncio
 async def test_parallel_exchange_requests_return_only_one_token_pair() -> None:
     now = datetime.now(UTC)
     code = ExtensionAuthorizationCode(

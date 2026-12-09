@@ -172,7 +172,7 @@ export function InteractiveHeroShowcase() {
         <button
           type="button"
           onClick={() => setPaletteOpen(true)}
-          className="absolute left-1/2 top-0 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.08] bg-[#141519]/90 px-3 py-1 text-[11px] text-muted-foreground shadow-[inset_0_1px_0_0_rgba(255,255,255,0.07)] backdrop-blur transition-colors hover:text-foreground"
+          className="absolute left-1/2 top-0 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-[#141519]/90 px-3 py-1 text-[11px] text-muted-foreground shadow-[inset_0_1px_0_0_rgba(255,255,255,0.07)] backdrop-blur transition-colors hover:text-foreground"
         >
           <span className="size-1.5 rounded-full bg-[#7877c6]" aria-hidden="true" />
           Interactive Demo
@@ -206,7 +206,7 @@ export function InteractiveHeroShowcase() {
               tabIndex={0}
               onKeyDown={handleKeyDown}
               className={cn(
-                "pointer-events-auto relative flex h-[500px] overflow-clip rounded-xl border border-white/[0.08] bg-[#141519] text-left text-[13px] text-foreground outline-none md:h-[540px]",
+                "pointer-events-auto relative flex h-[500px] overflow-clip rounded-md border border-white/[0.08] bg-[#141519] text-left text-[13px] text-foreground outline-none md:h-[540px]",
                 "shadow-[inset_0_1px_0_0_rgba(255,255,255,0.07),0_40px_120px_-30px_rgba(0,0,0,0.9)]",
                 "focus-visible:ring-2 focus-visible:ring-ring/60",
               )}

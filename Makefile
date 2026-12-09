@@ -40,6 +40,12 @@ database-check:
 database-current:
 	cd backend && uv run alembic current
 
+database-head:
+	cd backend && uv run alembic heads
+
+database-show:
+	cd backend && uv run alembic show
+
 database-upgrade:
 	cd backend && uv run alembic upgrade head
 

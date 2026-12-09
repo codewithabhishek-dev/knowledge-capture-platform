@@ -231,7 +231,7 @@ def test_foreign_key_delete_actions(
     assert _foreign_key_ondelete(table_name, local_columns) == ondelete
 
 
-def test_capture_enum_check_constraints() -> None:
+def test_capture_check_constraints() -> None:
     table = Base.metadata.tables["captures"]
     checks = {
         constraint.name: str(constraint.sqltext)
@@ -242,4 +242,7 @@ def test_capture_enum_check_constraints() -> None:
     assert checks == {
         "ck_captures_content_format": "content_format IN ('text', 'markdown', 'html')",
         "ck_captures_capture_type": "capture_type IN ('page', 'selection', 'note')",
+        "ck_captures_source_favicon_url_http": (
+            "source_favicon_url IS NULL OR source_favicon_url ~* '^https?://'"
+        ),
     }

@@ -185,7 +185,7 @@ async def rotate_refresh_token(
             raise _invalid_grant()
         else:
             stored_token.used_at = now
-            await db.flush([stored_token])
+            await db.flush()
             new_refresh_token = create_opaque_token()
             replacement = ExtensionRefreshToken(
                 session_id=extension_session.id,

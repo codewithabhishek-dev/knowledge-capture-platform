@@ -21,13 +21,13 @@ const links = [
 
 export function Navbar() {
   return (
-    <header className="fixed left-1/2 top-4 z-40 w-[min(calc(100%-2rem),1160px)] -translate-x-1/2 rounded-2xl border border-border/70 bg-background/85 shadow-xl shadow-black/25 backdrop-blur-xl">
+    <header className="fixed left-1/2 top-4 z-40 w-[min(calc(100%-2rem),1160px)] -translate-x-1/2 rounded-md border border-border/70 bg-background/85 shadow-xl shadow-black/25 backdrop-blur-xl">
       <nav
         className="flex h-[64px] w-full items-center justify-between gap-4 px-3 sm:h-[68px] sm:gap-5 sm:px-5"
         aria-label="Main navigation"
       >
         <Link href="/" className="group inline-flex shrink-0 items-center gap-2.5 font-semibold tracking-tight text-foreground">
-          <span className="grid size-8 place-items-center rounded-lg border border-primary/20 bg-primary/[0.08] text-primary transition-colors group-hover:bg-primary/[0.13]">
+          <span className="grid size-8 place-items-center rounded-md border border-primary/20 bg-primary/[0.08] text-primary transition-colors group-hover:bg-primary/[0.13]">
             <BookOpenText size={18} aria-hidden="true" />
           </span>
           <span>Knowledge Capture</span>

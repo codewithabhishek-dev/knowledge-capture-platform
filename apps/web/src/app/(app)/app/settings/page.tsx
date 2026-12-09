@@ -1,12 +1,18 @@
-import { Settings } from "lucide-react";
-import { EmptyState } from "@/components/shared/empty-state";
+import { Suspense } from "react";
+import { PageContainer } from "@/components/shared/page-container";
 import { PageHeader } from "@/components/shared/page-header";
+import { SettingsContent } from "@/features/settings/settings-content";
+
+export const instant = false;
 
 export default function Page() {
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <PageContainer>
       <PageHeader title="Settings" />
-      <EmptyState icon={Settings} title="Coming soon" description="Account settings are not available yet." />
-    </div>
+      {/* SettingsContent reads the URL search params, which needs a Suspense boundary. */}
+      <Suspense fallback={null}>
+        <SettingsContent />
+      </Suspense>
+    </PageContainer>
   );
 }

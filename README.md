@@ -56,7 +56,9 @@ corepack pnpm dev
 ```
 
 The web app is at `http://localhost:3000`. Load `apps/extension/dist` from
-`chrome://extensions` in Developer mode after its first build.
+`chrome://extensions` in Developer mode after its first build (the watcher builds in
+development mode, which defaults to localhost URLs). Release builds need explicit
+https URLs: see `apps/extension/README.md`.
 
 The frontend Supabase routes require public configuration. Copy the example and
 set the values from the Supabase project you intend to use:
@@ -252,8 +254,9 @@ Playwright needs its Chromium browser installed once with
 
 ## Current limitations
 
-The backend has no capture creation API. The extension content script is built
-but not injected. Configure the unpacked extension ID and callback in
+Captures can be created, read, edited and deleted from the web application, but
+not yet from the browser extension: its content script is built but not
+injected, and there is no extension-authenticated capture endpoint. Configure the unpacked extension ID and callback in
 `EXTENSION_CLIENTS` before connecting an account. See
 [docs/api-contract.md](docs/api-contract.md) and
 [docs/auth-flow.md](docs/auth-flow.md).

@@ -10,6 +10,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -25,6 +26,8 @@ Title = Annotated[str, Field(min_length=1, max_length=500)]
 Content = Annotated[str, Field(min_length=1, max_length=1_000_000)]
 SourceUrl = Annotated[str, Field(min_length=1, max_length=2048)]
 SourceTitle = Annotated[str, Field(max_length=500)]
+# Same bound as the source URL; the column has a matching http(s) CHECK constraint.
+FaviconUrl = Annotated[str, Field(min_length=1, max_length=2048)]
 
 # Only notes may omit the source: pages and selections are always taken from a URL.
 CAPTURE_TYPES_REQUIRING_SOURCE_URL: frozenset[str] = frozenset({"page", "selection"})
@@ -36,17 +39,26 @@ def check_source_url_rules(capture_type: str, source_url: str | None) -> None:
         raise ValueError(f"source_url is required for a {capture_type} capture")
 
 
-def _validate_http_url(source_url: str | None) -> str | None:
-    if source_url is None:
+def _validate_http_url(url: str | None, info: ValidationInfo) -> str | None:
+    if url is None:
         return None
+    field = info.field_name
     try:
-        parts = urlsplit(source_url)
+        parts = urlsplit(url)
         parts.port  # noqa: B018 - raises ValueError for a malformed port
     except ValueError as exc:
-        raise ValueError("source_url is not a valid URL") from exc
+        raise ValueError(f"{field} is not a valid URL") from exc
     if parts.scheme not in {"http", "https"} or not parts.hostname:
-        raise ValueError("source_url must be an absolute http or https URL")
-    return source_url
+        raise ValueError(f"{field} must be an absolute http or https URL")
+    return url
+
+
+def _validate_favicon_url(url: str | None, info: ValidationInfo) -> str | None:
+    """A favicon is only ever stored and linked, never fetched by the server (no SSRF)."""
+    url = _validate_http_url(url, info)
+    if url is not None and ("@" in urlsplit(url).netloc):
+        raise ValueError("source_favicon_url must not contain credentials")
+    return url
 
 
 class CaptureCreateRequest(BaseModel):
@@ -63,10 +75,13 @@ class CaptureCreateRequest(BaseModel):
     content: Content
     source_url: SourceUrl | None = None
     source_title: SourceTitle | None = None
+    # The page's declared icon, if the client found one. Optional: clients may omit it.
+    source_favicon_url: FaviconUrl | None = None
     # When the user captured it, if earlier than the request (for example offline).
     captured_at: AwareDatetime | None = None
 
     _source_url_is_http = field_validator("source_url")(_validate_http_url)
+    _favicon_url_is_safe = field_validator("source_favicon_url")(_validate_favicon_url)
 
     @model_validator(mode="after")  # This mode="after"
     def source_url_matches_capture_type(self) -> "CaptureCreateRequest":
@@ -87,8 +102,10 @@ class CaptureUpdateRequest(BaseModel):
     # An explicit null clears these two.
     source_url: SourceUrl | None = None
     source_title: SourceTitle | None = None
+    source_favicon_url: FaviconUrl | None = None
 
     _source_url_is_http = field_validator("source_url")(_validate_http_url)
+    _favicon_url_is_safe = field_validator("source_favicon_url")(_validate_favicon_url)
 
     @model_validator(mode="after")
     def required_fields_cannot_be_null(self) -> "CaptureUpdateRequest":
@@ -115,6 +132,7 @@ class CaptureResponse(BaseModel):
     source_url: str | None
     source_domain: str | None
     source_title: str | None
+    source_favicon_url: str | None
     captured_at: datetime
     created_at: datetime
     updated_at: datetime
@@ -169,3 +187,18 @@ class CaptureListQuery(BaseModel):
         if self.sort == "relevance" and self.q is None:
             raise ValueError("sort=relevance requires a search query (q)")
         return self
+
+
+class WorkspaceCaptureCount(BaseModel):
+    workspace_id: UUID
+    count: int
+
+
+class CaptureSummary(BaseModel):
+    """Counts of the user's live captures, for the dashboard."""
+
+    total: int
+    # Captures created at or after the `since` query value; 0 when `since` is not given.
+    created_since: int
+    # Only workspaces that hold at least one capture appear.
+    by_workspace: list[WorkspaceCaptureCount]

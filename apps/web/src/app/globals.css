@@ -1,51 +1,13 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* Design tokens and tag labels are shared with the browser extension popup. */
+@import "@knowledge-capture/shared/theme.css";
+@import "@knowledge-capture/shared/tag-label.css";
 
 @custom-variant dark (&:is(.dark *));
 
-:root {
-  color-scheme: dark;
-  --background: #090a0c;
-  --foreground: #f4f5f7;
-  --card: #101216;
-  --card-foreground: #f4f5f7;
-  --popover: #171a20;
-  --popover-foreground: #f4f5f7;
-  --primary: #bdcda7;
-  --primary-foreground: #1a2016;
-  --secondary: #20242b;
-  --secondary-foreground: #c1c6d0;
-  --muted: #20242b;
-  --muted-foreground: #9299a5;
-  --accent: #bdcda7;
-  --accent-foreground: #1a2016;
-  --destructive: #ef7777;
-  --border: rgba(255, 255, 255, 0.1);
-  --input: rgba(255, 255, 255, 0.15);
-  --ring: #bdcda7;
-  --surface: #101216;
-  --surface-raised: #171a20;
-  --surface-soft: #20242b;
-  --secondary-surface: #171a20;
-  --accent-surface: rgba(255, 255, 255, 0.07);
-  --subtle: #7d8490;
-  --line: rgba(255, 255, 255, 0.1);
-  --line-strong: rgba(255, 255, 255, 0.15);
-  --glass: rgba(255, 255, 255, 0.045);
-  --glass-raised: rgba(255, 255, 255, 0.07);
-  --accent-ink: #1a2016;
-  --radius: 0.625rem;
-  --sidebar: #101216;
-  --sidebar-foreground: #f4f5f7;
-  --sidebar-primary: #bdcda7;
-  --sidebar-primary-foreground: #1a2016;
-  --sidebar-accent: #20242b;
-  --sidebar-accent-foreground: #f4f5f7;
-  --sidebar-border: rgba(255, 255, 255, 0.1);
-  --sidebar-ring: #bdcda7;
-}
-
+/* Tokens live in packages/shared/src/theme.css. Marketing and auth pages are forced dark by AppThemeProvider. */
 @theme inline {
   --color-background: var(--background);
   --color-card: var(--card);
@@ -63,13 +25,19 @@
   --color-surface-raised: var(--surface-raised);
   --color-surface-soft: var(--surface-soft);
   --color-foreground: var(--foreground);
-  --color-secondary: var(--secondary-foreground);
-  --color-muted: var(--muted-foreground);
+  --color-secondary: var(--secondary);
+  --color-muted: var(--muted);
   --color-subtle: var(--subtle);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-glass: var(--glass);
   --color-glass-raised: var(--glass-raised);
+  --color-glass-field: var(--glass-field);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --shadow-glass: var(--glass-shadow);
+  --color-glass-surface: var(--glass-surface);
+  --color-glass-border: var(--glass-border);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --font-sans: var(--font-geist-sans);
@@ -95,13 +63,43 @@
   --color-destructive: var(--destructive);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  /* One radius for the whole UI (Tailwind rounded-md). Every rounded-* step resolves to it,
+     so shadcn components that ask for lg/xl still render the standard radius. */
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
+}
+
+/* Translucent surface with soft blur; use only on floating chrome (sidebar, search), not content. */
+@utility glass {
+  background-color: var(--glass-surface);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+}
+
+/* Soft neutral light behind the app so translucent surfaces have something to refract. */
+@utility app-backdrop {
+  background-image:
+    radial-gradient(ellipse 60% 40% at 15% 0%, var(--ambient), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 100% 100%, var(--ambient), transparent 70%);
+  background-attachment: fixed;
+}
+
+/* Page content fades in on navigation. 180ms keeps it below the point of feeling slow. */
+/* Thin, theme-aware scrollbar for in-page scroll regions. */
+@utility scroll-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 40%, transparent) transparent;
+  overscroll-behavior: contain;
+}
+
+@utility page-enter {
+  animation: scene-in 180ms ease-out both;
 }
 
 @keyframes rise-in {
@@ -158,6 +156,9 @@
   }
 
   body {
+    transition:
+      background-color 200ms ease,
+      color 200ms ease;
     min-height: 100%;
     background: var(--background);
     color: var(--foreground);
@@ -183,7 +184,7 @@
   button:focus-visible,
   input:focus-visible,
   select:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--ring);
   }
 
   button {

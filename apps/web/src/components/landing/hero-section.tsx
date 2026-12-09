@@ -24,11 +24,11 @@ export function HeroSection() {
             Keep knowledge within reach.
           </span>
         </h1>
-        <p className="mt-6 max-w-[660px] text-[15px] leading-7 text-secondary sm:mt-7 sm:text-[17px] sm:leading-8">
+        <p className="mt-6 max-w-[660px] text-[15px] leading-7 text-secondary-foreground sm:mt-7 sm:text-[17px] sm:leading-8">
           Save useful ideas from anywhere on the web. Keep the original passage and source together, then organize them into personal workspaces you can return to.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:mt-9">
-          <Button asChild className="h-11 rounded-lg px-5 text-sm font-medium shadow-[0_8px_30px_-14px_rgba(198,212,178,0.5)] transition-shadow hover:shadow-[0_10px_34px_-12px_rgba(198,212,178,0.55)] max-[400px]:w-full">
+          <Button asChild className="h-11 rounded-md px-5 text-sm font-medium shadow-[0_8px_30px_-14px_rgba(198,212,178,0.5)] transition-shadow hover:shadow-[0_10px_34px_-12px_rgba(198,212,178,0.55)] max-[400px]:w-full">
             <Link href="/auth/register">
               Get Started <ArrowRight size={15} aria-hidden="true" />
             </Link>
@@ -36,7 +36,7 @@ export function HeroSection() {
           <Button
             variant="outline"
             asChild
-            className="h-11 rounded-lg border-border/80 bg-white/[0.025] px-5 text-sm text-foreground transition-colors hover:border-border hover:bg-white/[0.06] max-[400px]:w-full"
+            className="h-11 rounded-md border-border/80 bg-white/[0.025] px-5 text-sm text-foreground transition-colors hover:border-border hover:bg-white/[0.06] max-[400px]:w-full"
           >
             <a href="#how-it-works">
               Explore how it works <ArrowDown size={14} aria-hidden="true" />

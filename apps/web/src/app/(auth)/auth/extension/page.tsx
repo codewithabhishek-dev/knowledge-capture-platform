@@ -163,7 +163,7 @@ function ExtensionAuthorizationContent({ serializedParams }: { serializedParams:
 
   return (
     <main className="flex flex-1 items-center justify-center bg-zinc-50 px-4 py-12 dark:bg-black">
-      <section className="w-full max-w-lg rounded-lg bg-white p-8 shadow-md dark:bg-zinc-900">
+      <section className="w-full max-w-lg rounded-md bg-white p-8 shadow-md dark:bg-zinc-900">
         <p className="mb-2 text-sm font-medium uppercase tracking-wide text-blue-600">
           Knowledge Capture
         </p>

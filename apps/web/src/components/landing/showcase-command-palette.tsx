@@ -133,7 +133,7 @@ export function ShowcaseCommandPalette({
       transition={{ duration: 0.16, ease: "easeOut" }}
       // z pushes the palette forward in 3D space, in front of the window.
       style={{ z: 36 }}
-      className="pointer-events-auto w-[min(420px,calc(100%-24px))] overflow-hidden rounded-xl border border-white/[0.08] bg-[#141519]/95 text-left shadow-[inset_0_1px_0_0_rgba(255,255,255,0.07),0_30px_80px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl"
+      className="pointer-events-auto w-[min(420px,calc(100%-24px))] overflow-hidden rounded-md border border-white/[0.08] bg-[#141519]/95 text-left shadow-[inset_0_1px_0_0_rgba(255,255,255,0.07),0_30px_80px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl"
     >
       <label className="flex items-center gap-2 border-b border-white/[0.08] px-3 py-2.5">
         <Search size={14} className="text-subtle" aria-hidden="true" />
@@ -153,7 +153,7 @@ export function ShowcaseCommandPalette({
           placeholder="Search by ID or title, or run an action…"
           className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-subtle"
         />
-        <kbd className="rounded border border-white/[0.08] px-1 font-sans text-[10px] text-subtle">esc</kbd>
+        <kbd className="rounded-md border border-white/[0.08] px-1 font-sans text-[10px] text-subtle">esc</kbd>
       </label>
       <ul id="palette-listbox" role="listbox" aria-label="Results" className="max-h-[260px] overflow-hidden p-1">
         {renderGroup("Captures", captureEntries, 0)}

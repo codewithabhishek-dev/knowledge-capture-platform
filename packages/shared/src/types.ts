@@ -34,9 +34,18 @@ export interface Capture {
   source_url: string | null;
   source_domain: string | null;
   source_title: string | null;
+  /** The page's icon URL as saved by the client (http/https only), or null. */
+  source_favicon_url: string | null;
   captured_at: string;
   created_at: string;
   updated_at: string;
+}
+
+/** Mirrors the backend `CaptureSummary` schema (`GET /api/v1/captures/summary`). */
+export interface CaptureSummary {
+  total: number;
+  created_since: number;
+  by_workspace: { workspace_id: string; count: number }[];
 }
 
 /** Mirrors the backend `TagResponse` schema (`/api/v1/tags`). */

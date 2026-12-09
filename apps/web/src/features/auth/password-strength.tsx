@@ -13,7 +13,7 @@ export function PasswordStrength({ id, password }: { id: string; password: strin
           <span
             key={color}
             className={cn(
-              "h-1 flex-1 rounded-full bg-line-strong transition-colors duration-300",
+              "h-1 flex-1 rounded-md bg-line-strong transition-colors duration-300",
               index < score && color,
             )}
           />

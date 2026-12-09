@@ -25,11 +25,15 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from knowledge_capture.api.dependencies import read_access, write_access
 from knowledge_capture.core.security import AuthenticatedUser, get_current_user
 from knowledge_capture.db.session import get_db
 from knowledge_capture.main import app
 from knowledge_capture.schemas.workspace import WorkspaceCreateRequest
 from knowledge_capture.services import workspaces
+
+# Endpoints shared with the extension use their own auth dependencies; override all of them.
+USER_DEPENDENCIES = (get_current_user, read_access, write_access)
 
 SignIn = Callable[[UUID], None]
 
@@ -68,15 +72,17 @@ async def client(connection: AsyncConnection) -> AsyncIterator[AsyncClient]:
             yield c
     finally:
         app.dependency_overrides.pop(get_db, None)
-        app.dependency_overrides.pop(get_current_user, None)
+        for dependency in USER_DEPENDENCIES:
+            app.dependency_overrides.pop(dependency, None)
 
 
 @pytest.fixture
 def sign_in() -> SignIn:
     def _sign_in(user_id: UUID) -> None:
-        app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
-            id=str(user_id), email=None
-        )
+        for dependency in USER_DEPENDENCIES:
+            app.dependency_overrides[dependency] = lambda: AuthenticatedUser(
+                id=str(user_id), email=None
+            )
 
     return _sign_in
 
@@ -559,14 +565,13 @@ async def test_delete_of_missing_workspace_returns_404(
     assert response.status_code == 404
 
 
-@pytest.mark.parametrize("soft_deleted", [False, True])
-async def test_delete_of_workspace_with_captures_is_blocked_and_keeps_captures(
+async def test_delete_of_workspace_with_live_captures_is_blocked_and_keeps_captures(
     client: AsyncClient,
     connection: AsyncConnection,
     sign_in: SignIn,
     alice: UUID,
-    soft_deleted: bool,
 ) -> None:
+    soft_deleted = False
     sign_in(alice)
     workspace = await _create(client, "Inbox")
     capture_id = uuid4()
@@ -802,3 +807,34 @@ async def test_concurrent_creates_and_deletes_keep_exactly_one_default(
 
     assert results[:2] == [204, 204]
     assert await _stored_counts(engine, user_id) == (6, 1)
+
+
+async def test_delete_purges_soft_deleted_captures_but_not_live_ones_elsewhere(
+    client: AsyncClient,
+    connection: AsyncConnection,
+    sign_in: SignIn,
+    alice: UUID,
+) -> None:
+    sign_in(alice)
+    doomed = await _create(client, "Doomed")
+    other = await _create(client, "Other")
+    gone, kept = uuid4(), uuid4()
+    for capture_id, workspace_id, deleted in (
+        (gone, doomed["id"], True),
+        (kept, other["id"], False),
+    ):
+        await connection.execute(
+            text(
+                "INSERT INTO captures (id, user_id, workspace_id, title, content, deleted_at) "
+                "VALUES (:id, :u, :w, 'T', 'B', CASE WHEN :d THEN now() END)"
+            ),
+            {"id": capture_id, "u": alice, "w": UUID(str(workspace_id)), "d": deleted},
+        )
+
+    response = await client.delete(f"/api/v1/workspaces/{doomed['id']}")
+
+    assert response.status_code == 204
+    left = await connection.scalar(
+        text("SELECT count(*) FROM captures WHERE id = ANY(:ids)"), {"ids": [gone, kept]}
+    )
+    assert left == 1  # only the other workspace's live capture remains

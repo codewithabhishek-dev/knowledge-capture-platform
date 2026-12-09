@@ -1,0 +1,144 @@
+"use client";
+
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+import type { Capture, CaptureContentFormat, CaptureSummary, CaptureType, Tag } from "@knowledge-capture/shared";
+import { captureListPath, type CaptureFilters } from "@/features/captures/capture-query";
+import { apiRequest } from "@/lib/api-request";
+
+// ["captures", "list" | "detail" | "tags" | "search", ...]. Invalidating a list also covers
+// the search palette (key "search"), which shows the same captures.
+export const captureKeys = {
+  list: (filters: CaptureFilters) => ["captures", "list", filters] as const,
+  detail: (id: string) => ["captures", "detail", id] as const,
+  tags: (id: string) => ["captures", "tags", id] as const,
+};
+
+function invalidateLists(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["captures", "list"] }),
+    queryClient.invalidateQueries({ queryKey: ["captures", "search"] }),
+    // Dashboard counts change whenever a capture is created, edited or deleted.
+    queryClient.invalidateQueries({ queryKey: ["captures", "summary"] }),
+  ]);
+}
+
+// Captures also arrive from the browser extension, which this page cannot hear about: the
+// backend has no push channel, and the extension saves while another window has the focus.
+// So an open library re-reads its list every 15 s (TanStack pauses this while the tab is hidden)
+// and immediately when the tab becomes visible again. One small GET per interval is enough
+// here; WebSockets or Supabase Realtime would add infrastructure for no visible gain.
+export const LIBRARY_REFRESH_MS = 15_000;
+
+export function useCaptures(filters: CaptureFilters) {
+  return useQuery({
+    queryKey: captureKeys.list(filters),
+    queryFn: () => apiRequest<Capture[]>(captureListPath(filters)),
+    // Keep the previous page on screen while the next one loads.
+    placeholderData: keepPreviousData,
+    refetchInterval: LIBRARY_REFRESH_MS,
+    // The provider turns focus refetching off for everything else; the library wants it.
+    refetchOnWindowFocus: true,
+    // Short, so coming back to the tab refetches, but not on every re-render.
+    staleTime: 5_000,
+  });
+}
+
+/** Dashboard counts; `since` is an ISO instant that `created_since` counts from. */
+export function useCaptureSummary(since: string) {
+  return useQuery({
+    queryKey: ["captures", "summary", since] as const,
+    queryFn: () => apiRequest<CaptureSummary>(`/captures/summary?since=${encodeURIComponent(since)}`),
+    // Extension captures arrive unseen, so the counts refresh like the library list does.
+    refetchInterval: LIBRARY_REFRESH_MS,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useCapture(id: string | null, enabled = true) {
+  return useQuery({
+    queryKey: captureKeys.detail(id ?? ""),
+    queryFn: () => apiRequest<Capture>(`/captures/${id}`),
+    enabled: Boolean(id) && enabled,
+  });
+}
+
+export function useCaptureTags(id: string | null) {
+  return useQuery({
+    queryKey: captureKeys.tags(id ?? ""),
+    queryFn: () => apiRequest<Tag[]>(`/captures/${id}/tags`),
+    enabled: Boolean(id),
+  });
+}
+
+export interface CaptureInput {
+  workspace_id: string;
+  capture_type: CaptureType;
+  content_format: CaptureContentFormat;
+  title: string;
+  content: string;
+  source_url: string | null;
+}
+
+export function useCreateCapture() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CaptureInput) =>
+      apiRequest<Capture>("/captures", {
+        method: "POST",
+        // client_capture_id makes a retried submit idempotent on the server.
+        body: { ...input, client_capture_id: crypto.randomUUID() },
+      }),
+    onSuccess: (capture) => {
+      queryClient.setQueryData(captureKeys.detail(capture.id), capture);
+      return invalidateLists(queryClient);
+    },
+  });
+}
+
+export function useUpdateCapture(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: Partial<CaptureInput>) =>
+      apiRequest<Capture>(`/captures/${id}`, { method: "PATCH", body: changes }),
+    onSuccess: (capture) => {
+      // The PATCH response is the full capture, so the detail view updates without a refetch.
+      queryClient.setQueryData(captureKeys.detail(id), capture);
+      return invalidateLists(queryClient);
+    },
+  });
+}
+
+export function useDeleteCapture() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiRequest<void>(`/captures/${id}`, { method: "DELETE" }),
+    onSuccess: (_data, id) => {
+      queryClient.removeQueries({ queryKey: captureKeys.detail(id) });
+      queryClient.removeQueries({ queryKey: captureKeys.tags(id) });
+      return invalidateLists(queryClient);
+    },
+  });
+}
+
+/**
+ * PUT replaces the capture's complete tag set; the response is the resulting set.
+ * The capture id is a variable because a new capture only gets its id after it is created.
+ */
+export function useReplaceCaptureTags() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ captureId, tagIds }: { captureId: string; tagIds: string[] }) =>
+      apiRequest<Tag[]>(`/captures/${captureId}/tags`, { method: "PUT", body: { tag_ids: tagIds } }),
+    onSuccess: (tags, { captureId }) => {
+      queryClient.setQueryData(captureKeys.tags(captureId), tags);
+      // A tag-filtered list may now include or exclude this capture.
+      return invalidateLists(queryClient);
+    },
+  });
+}

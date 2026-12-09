@@ -175,7 +175,9 @@ describe("website authentication", () => {
     );
     await openSignOut();
 
-    expect((await screen.findByRole("alert")).textContent).toMatch(/could not sign you out/i);
+    // The sidebar lists may also show their own error alerts (no API in this test), so find ours by text.
+    const message = await screen.findByText(/could not sign you out/i);
+    expect(message.getAttribute("role")).toBe("alert");
     expect(fetch).not.toHaveBeenCalled();
   });
 

@@ -24,7 +24,7 @@ export function AuthPoster({ mode }: { mode: AuthMode }) {
           <h2 className="max-w-md text-4xl font-semibold leading-[1.05] tracking-[-0.05em] text-foreground sm:text-5xl">
             {posterTitle}
           </h2>
-          <p className="mt-4 max-w-md text-[15px] leading-7 text-secondary">{posterCopy}</p>
+          <p className="mt-4 max-w-md text-[15px] leading-7 text-secondary-foreground">{posterCopy}</p>
         </div>
       </div>
       {/* Wider than the panel on desktop so the tilted window runs off its right and bottom edges. */}

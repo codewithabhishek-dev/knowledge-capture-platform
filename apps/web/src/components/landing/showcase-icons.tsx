@@ -42,7 +42,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
     <span
       aria-hidden="true"
       className={cn(
-        "grid size-4 shrink-0 place-items-center rounded-full text-[9px] font-semibold",
+        "grid size-4 shrink-0 place-items-center rounded-md text-[9px] font-semibold",
         member?.className ?? "bg-[#20242b] text-foreground",
         className,
       )}

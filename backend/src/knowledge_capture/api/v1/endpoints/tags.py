@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from knowledge_capture.api.dependencies import read_access, write_access
 from knowledge_capture.core.security import AuthenticatedUser, get_current_user
 from knowledge_capture.db.session import get_db
 from knowledge_capture.schemas.tag import TagCreateRequest, TagResponse, TagUpdateRequest
@@ -13,7 +14,11 @@ from knowledge_capture.services import tags
 
 router = APIRouter()
 
+# Website-only: the browser extension's tokens are rejected (least privilege).
 CurrentUser = Annotated[AuthenticatedUser, Depends(get_current_user)]
+# Shared with the extension, which needs the matching scope.
+ReadUser = Annotated[AuthenticatedUser, Depends(read_access)]
+WriteUser = Annotated[AuthenticatedUser, Depends(write_access)]
 DatabaseSession = Annotated[AsyncSession, Depends(get_db)]
 
 # Same page size bounds as the workspace and capture lists.
@@ -32,7 +37,7 @@ async def create_tag(
 
 @router.get("", response_model=list[TagResponse])
 async def list_tags(
-    user: CurrentUser,
+    user: ReadUser,
     db: DatabaseSession,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -41,7 +46,7 @@ async def list_tags(
 
 
 @router.get("/{tag_id}", response_model=TagResponse)
-async def get_tag(tag_id: UUID, user: CurrentUser, db: DatabaseSession) -> TagResponse:
+async def get_tag(tag_id: UUID, user: ReadUser, db: DatabaseSession) -> TagResponse:
     return await tags.get_tag(db, user, tag_id)
 
 

@@ -33,7 +33,7 @@ export function ProductAbout() {
             eyebrow="What this product is about"
             title="A home for the ideas you find along the way."
           />
-          <p className="mb-9 max-w-[590px] text-sm leading-7 text-secondary sm:text-base sm:leading-8">
+          <p className="mb-9 max-w-[590px] text-sm leading-7 text-secondary-foreground sm:text-base sm:leading-8">
             Knowledge Capture helps you keep useful text from the web with its source, organize it into personal workspaces, and return to it when you need the context again.
           </p>
         </div>
@@ -44,11 +44,11 @@ export function ProductAbout() {
               key={title}
               className={`py-5 sm:px-6 sm:py-7 ${index > 0 ? "border-t border-border/60 sm:border-t-0" : "sm:pl-0"} ${index === ideas.length - 1 ? "sm:pr-0" : ""}`}
             >
-              <span className="mb-5 grid size-9 place-items-center rounded-lg border border-primary/15 bg-primary/[0.055] text-primary">
+              <span className="mb-5 grid size-9 place-items-center rounded-md border border-primary/15 bg-primary/[0.055] text-primary">
                 <Icon size={17} aria-hidden="true" />
               </span>
               <h3 className="text-sm font-semibold tracking-tight text-foreground sm:text-[15px]">{title}</h3>
-              <p className="mt-2 max-w-[310px] text-[13px] leading-6 text-secondary">{description}</p>
+              <p className="mt-2 max-w-[310px] text-[13px] leading-6 text-secondary-foreground">{description}</p>
             </article>
           ))}
         </div>

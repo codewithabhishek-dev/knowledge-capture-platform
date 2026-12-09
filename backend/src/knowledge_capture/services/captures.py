@@ -25,7 +25,9 @@ from knowledge_capture.schemas.capture import (
     CaptureCreateRequest,
     CaptureListQuery,
     CaptureResponse,
+    CaptureSummary,
     CaptureUpdateRequest,
+    WorkspaceCaptureCount,
     check_source_url_rules,
 )
 from knowledge_capture.services.tags import tag_not_found
@@ -44,6 +46,7 @@ _PLAIN_UPDATE_FIELDS = (
     "title",
     "content",
     "source_title",
+    "source_favicon_url",
 )
 
 
@@ -73,6 +76,8 @@ async def create_capture(
         # captures.id has no database default.
         "id": uuid4(),
         "user_id": user_id,
+        # None for website captures; the composite foreign key keeps the session the user's own.
+        "extension_session_id": user.extension_session_id,
         "workspace_id": request.workspace_id,
         "client_capture_id": request.client_capture_id,
         "capture_type": request.capture_type,
@@ -80,6 +85,7 @@ async def create_capture(
         "title": request.title,
         "content": request.content,
         "source_title": request.source_title,
+        "source_favicon_url": request.source_favicon_url,
         **_source_columns(request.source_url),
     }
     if request.captured_at is not None:
@@ -105,6 +111,37 @@ async def create_capture(
         raise
 
     return CaptureResponse.model_validate(capture), created
+
+
+async def capture_summary(
+    db: AsyncSession, user: AuthenticatedUser, since: datetime | None
+) -> CaptureSummary:
+    """Counts the user's live captures: overall, since a moment, and per workspace."""
+    user_id = authenticated_user_id(user)
+    rows = (
+        await db.execute(
+            select(Capture.workspace_id, func.count())
+            .where(Capture.user_id == user_id, Capture.deleted_at.is_(None))
+            .group_by(Capture.workspace_id)
+        )
+    ).all()
+    created_since = 0
+    if since is not None:
+        created_since = (
+            await db.scalar(
+                select(func.count()).where(
+                    Capture.user_id == user_id,
+                    Capture.deleted_at.is_(None),
+                    Capture.created_at >= since,
+                )
+            )
+            or 0
+        )
+    return CaptureSummary(
+        total=sum(count for _, count in rows),
+        created_since=created_since,
+        by_workspace=[WorkspaceCaptureCount(workspace_id=w, count=c) for w, c in rows],
+    )
 
 
 async def list_captures(
@@ -186,6 +223,9 @@ async def update_capture(
             if "source_url" in changes:
                 for column, value in _source_columns(changes["source_url"]).items():
                     setattr(capture, column, value)
+                if "source_favicon_url" not in changes:
+                    # The old icon belonged to the old page.
+                    capture.source_favicon_url = None
             _check_source_url_rules(capture)
             await db.flush()
             # Reload updated_at, which the database sets on update.

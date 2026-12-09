@@ -11,9 +11,13 @@ from uuid import uuid4
 import pytest
 from httpx import AsyncClient
 
+from knowledge_capture.api.dependencies import read_access, write_access
 from knowledge_capture.core.security import AuthenticatedUser, get_current_user
 from knowledge_capture.db.session import get_db
 from knowledge_capture.main import app
+
+# Endpoints shared with the extension use their own auth dependencies; override all of them.
+USER_DEPENDENCIES = (get_current_user, read_access, write_access)
 
 CAPTURE_URL = f"/api/v1/captures/{uuid4()}"
 
@@ -44,11 +48,13 @@ def database_is_never_used() -> Iterator[AsyncMock]:
 
 @pytest.fixture
 def signed_in() -> Iterator[None]:
-    app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
-        id=str(uuid4()), email=None
-    )
+    for dependency in USER_DEPENDENCIES:
+        app.dependency_overrides[dependency] = lambda: AuthenticatedUser(
+            id=str(uuid4()), email=None
+        )
     yield
-    app.dependency_overrides.pop(get_current_user, None)
+    for dependency in USER_DEPENDENCIES:
+        app.dependency_overrides.pop(dependency, None)
 
 
 @pytest.mark.parametrize(
@@ -88,6 +94,17 @@ async def test_every_capture_endpoint_requires_a_bearer_token(
         valid_body(client_capture_id="not-a-uuid"),
         valid_body(captured_at="2026-01-01T00:00:00"),  # naive datetime
         valid_body(source_url=None),  # a page needs a source
+        # Favicon URLs are untrusted: only plain http(s) without credentials.
+        valid_body(source_favicon_url="javascript:alert(1)"),
+        valid_body(source_favicon_url="data:image/png;base64,AAAA"),
+        valid_body(source_favicon_url="file:///etc/passwd"),
+        valid_body(source_favicon_url="ftp://example.com/favicon.ico"),
+        valid_body(source_favicon_url="//example.com/favicon.ico"),
+        valid_body(source_favicon_url="/favicon.ico"),
+        valid_body(source_favicon_url="https://user:secret@example.com/favicon.ico"),
+        valid_body(source_favicon_url="https://example.com:notaport/favicon.ico"),
+        valid_body(source_favicon_url=""),
+        valid_body(source_favicon_url="https://example.com/" + "a" * 2048),
         valid_body(capture_type="selection", source_url=None),
         {"title": "T", "content": "C"},  # no workspace
     ],
@@ -125,6 +142,7 @@ def test_every_supported_type_and_format_is_accepted_by_the_schema(
         {"capture_type": "video"},
         {"content_format": "pdf"},
         {"source_url": "ftp://example.com"},
+        {"source_favicon_url": "javascript:alert(1)"},
         {"deleted_at": "2026-01-01T00:00:00Z"},
     ],
 )
@@ -167,3 +185,14 @@ async def test_list_rejects_invalid_query(
 
 async def test_malformed_capture_id_is_rejected(async_client: AsyncClient, signed_in: None) -> None:
     assert (await async_client.get("/api/v1/captures/nope")).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "favicon",
+    [None, "https://example.com/favicon.ico", "http://cdn.example.com/a/icon.svg?v=2"],
+)
+def test_favicon_is_optional_and_accepts_plain_http_urls(favicon: str | None) -> None:
+    from knowledge_capture.schemas.capture import CaptureCreateRequest
+
+    body = valid_body() if favicon is None else valid_body(source_favicon_url=favicon)
+    assert CaptureCreateRequest.model_validate(body).source_favicon_url == favicon

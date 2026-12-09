@@ -1,6 +1,7 @@
 """Cryptographic helpers for extension session tokens."""
 
 import hashlib
+import logging
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -11,6 +12,8 @@ import jwt
 from fastapi import HTTPException, status
 
 from knowledge_capture.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 ACCESS_TOKEN_LIFETIME = timedelta(minutes=15)
 SESSION_LIFETIME = timedelta(days=30)
@@ -81,6 +84,11 @@ def _encode(payload: dict[str, Any]) -> str:
 
 def _secret_key() -> str:
     if not settings.SECRET_KEY or len(settings.SECRET_KEY.encode("utf-8")) < 32:
+        # Names the variable only, never its value. A misspelled name is ignored by Settings,
+        # so without this line the 503 gives no hint that the signing key was never loaded.
+        logger.error(
+            "SECRET_KEY is unset or shorter than 32 bytes; extension tokens cannot be signed"
+        )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Extension authentication requires a signing key of at least 32 bytes",

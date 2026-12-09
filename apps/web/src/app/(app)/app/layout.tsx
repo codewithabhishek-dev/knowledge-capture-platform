@@ -1,5 +1,6 @@
 "use client";
 
+import { QueryProvider } from "@/components/providers/query-provider";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useSignOut } from "@/hooks/use-sign-out";
@@ -24,8 +25,10 @@ export default function AppLayout({
   if (!user) return null;
 
   return (
-    <DashboardLayout user={user} onSignOut={signOut} signingOut={signingOut} signOutError={error}>
-      {children}
-    </DashboardLayout>
+    <QueryProvider>
+      <DashboardLayout user={user} onSignOut={signOut} signingOut={signingOut} signOutError={error}>
+        {children}
+      </DashboardLayout>
+    </QueryProvider>
   );
 }

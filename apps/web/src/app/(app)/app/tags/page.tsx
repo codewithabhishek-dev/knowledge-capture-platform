@@ -1,12 +1,8 @@
-import { Tags } from "lucide-react";
-import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-header";
+import { TagsView } from "@/features/tags/tags-view";
+
+// Opt out of instant-navigation validation, as the other app pages do: the shell reads search params.
+export const instant = false;
 
 export default function Page() {
-  return (
-    <div className="space-y-6 p-4 md:p-6">
-      <PageHeader title="Tags" />
-      <EmptyState icon={Tags} title="Coming soon" description="Tags are not available yet." />
-    </div>
-  );
+  return <TagsView />;
 }

@@ -12,7 +12,7 @@ export function ProductShowcase() {
         <div className="mx-auto mb-9 max-w-[720px] text-center sm:mb-11">
           <Badge
             variant="outline"
-            className="rounded-full border-border/80 bg-white/[0.025] px-3 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground"
+            className="rounded-md border-border/80 bg-white/[0.025] px-3 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground"
           >
             Interactive preview
           </Badge>
@@ -22,13 +22,13 @@ export function ProductShowcase() {
           >
             From a useful line to a library with context.
           </h3>
-          <p className="mx-auto mt-3 max-w-[590px] text-sm leading-6 text-secondary sm:text-[15px] sm:leading-7">
+          <p className="mx-auto mt-3 max-w-[590px] text-sm leading-6 text-secondary-foreground sm:text-[15px] sm:leading-7">
             Select a passage, choose where it belongs, and see how it returns alongside the page it came from.
           </p>
         </div>
 
         <div className="relative isolate mx-auto max-w-[1100px]">
-          <div className="pointer-events-none absolute -inset-5 -z-10 rounded-[32px] bg-primary/[0.045] blur-3xl" aria-hidden="true" />
+          <div className="pointer-events-none absolute -inset-5 -z-10 rounded-md bg-primary/[0.045] blur-3xl" aria-hidden="true" />
           <ProductDemo />
         </div>
         <div className="mx-auto mt-4 flex max-w-[1100px] flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-border/50 pt-3 text-[10px] text-muted-foreground sm:text-[11px]">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AuthRouteGuard, AuthRouteStatus } from "@/features/auth/auth-route-guard";
+import { AppThemeProvider } from "@/components/providers/app-theme-provider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -37,11 +38,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`dark ${geistSans.variable} ${geistMono.variable} h-full scroll-pt-[96px] antialiased max-[600px]:scroll-pt-[96px]`}
     >
       <body className="min-h-full flex flex-col bg-background font-sans text-foreground antialiased">
         <Suspense fallback={<AuthRouteStatus />}>
-          <AuthRouteGuard>{children}</AuthRouteGuard>
+          <AppThemeProvider>
+            <AuthRouteGuard>{children}</AuthRouteGuard>
+          </AppThemeProvider>
         </Suspense>
       </body>
     </html>

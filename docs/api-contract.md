@@ -108,8 +108,35 @@ Protected extension endpoint. Requires the extension access token as a Bearer
 token and an active database session. Returns `user_id`, `session_id`,
 `client_id`, and granted `scope`.
 
-This endpoint verifies the extension access flow. Capture creation endpoints
-are not implemented yet.
+This endpoint verifies the extension access flow.
+
+### Rate limits
+
+`/extension/authorize`, `/deny`, `/token`, `/refresh` and `/logout` answer `429` with a
+`Retry-After` header (seconds) and `{"detail": "Too many requests. Try again later."}` when
+a limit is exceeded; see `auth-flow.md` for the limits.
+
+### Extension tokens on the capture, workspace and tag APIs
+
+The extension saves into the same library as the website. These endpoints
+accept either a Supabase website token or an extension access token (the
+extension token must belong to an active, non-revoked session):
+
+| Scope | Endpoints |
+|---|---|
+| `capture:read` | `GET` list/get for workspaces, tags and captures; `GET /captures/{id}/tags` |
+| `capture:write` | `POST /captures`, `PUT /captures/{id}/tags` |
+
+A missing scope is `403`. Everything else (`PATCH`/`DELETE` captures, deleting a
+capture tag, any workspace or tag create/update/delete) accepts website tokens
+only; an extension token gets `401`.
+
+Extension captures use `capture_type: "selection"`, `content_format: "text"`,
+`title` (user-editable), `content` (the selected text), `source_url`,
+`source_title` (the original page title), `source_favicon_url` (the page's declared icon,
+else `<origin>/favicon.ico`, else `null`) and a `client_capture_id` UUID (a
+repeat returns `200` with the original capture). The popup then sends
+`PUT /captures/{id}/tags` with the complete tag set.
 
 ## Workspaces
 
@@ -152,9 +179,11 @@ partial unique index.
 
 ### Deleting workspaces with captures
 
-Deleting a workspace that still has captures, including soft-deleted ones, is
-rejected with `409` and changes nothing: captures are never deleted implicitly,
-and no other workspace is promoted.
+Deleting a workspace that still has live (not deleted) captures is rejected with
+`409` and changes nothing: live captures are never deleted implicitly, and no
+other workspace is promoted. Captures already deleted by the user (soft-deleted)
+do not count: deleting the workspace permanently removes them, with their tag
+links, in the same transaction.
 
 Creates and deletes for the same user are serialized, so concurrent requests
 cannot produce two defaults or leave a user with workspaces but no default.
@@ -182,8 +211,10 @@ Website endpoints. Every request needs the current Supabase access token as a
 Bearer token (missing or invalid: `401`). The owner is always the signed-in
 user: bodies cannot set `user_id`, `extension_session_id`, `id`, `deleted_at`
 or the derived URL columns (any unknown field is rejected with `422`).
-`extension_session_id` is always `null` for captures saved through these
-endpoints. A capture or workspace owned by another user, a missing one, and
+`extension_session_id` is `null` for website captures and holds the saving
+session's id for captures created with an extension token (an audit trail; it is
+cleared if the session row is ever deleted, and revoking a session keeps the
+capture). A capture or workspace owned by another user, a missing one, and
 (for captures) a soft-deleted one all return the same `404`.
 
 | Method | Path | Success | Errors |
@@ -205,6 +236,7 @@ Create body:
 | `content_format` | `text` (default), `markdown` or `html` |
 | `source_url` | Absolute `http`/`https` URL, up to 2048 characters. Required for `page` and `selection`; optional for `note` |
 | `source_title` | Optional, up to 500 characters |
+| `source_favicon_url` | Optional absolute `http`/`https` URL, up to 2048 characters, no credentials (`javascript:`, `data:`, `file:` and relative URLs are `422`). Only stored and returned; the server never fetches it |
 | `client_capture_id` | Optional UUID idempotency key |
 | `captured_at` | Optional timezone-aware timestamp; defaults to the server time |
 
@@ -212,8 +244,10 @@ The server derives `source_domain` (lowercased host) and an internal
 normalized URL (lowercased scheme and host, no fragment) from `source_url`.
 
 Update body: any subset of `workspace_id`, `capture_type`, `content_format`,
-`title`, `content`, `source_url` and `source_title`. Omitted fields are
-unchanged; `source_url` and `source_title` accept `null` to clear them; the
+`title`, `content`, `source_url`, `source_title` and `source_favicon_url`. Omitted
+fields are unchanged; `source_url`, `source_title` and `source_favicon_url` accept
+`null` to clear them. Changing `source_url` without sending `source_favicon_url`
+clears the stored icon (it belonged to the old page); the
 other fields reject `null`. The result must still satisfy the `source_url`
 rule for its `capture_type`, otherwise `422` and nothing changes. A new
 `workspace_id` must belong to the signed-in user (`404` otherwise).
@@ -265,6 +299,13 @@ returns the user's selection captures in that workspace that carry that tag,
 were created on or after 1 January 2026, and match `FastAPI`, best match first.
 Each item is a capture (see below); tags are not included.
 
+### `GET /api/v1/captures/summary`
+
+Website-only (extension tokens get 401). Counts the user's live captures for the dashboard:
+`{ "total": 12, "created_since": 3, "by_workspace": [{ "workspace_id": "…", "count": 9 }] }`.
+`since` (timezone-aware datetime, optional) sets the moment `created_since` counts from; without
+it `created_since` is 0. Workspaces with no captures are omitted.
+
 ### Idempotency
 
 `client_capture_id` is unique per user (index `uq_captures_user_client_id`).
@@ -277,8 +318,8 @@ use a new key. Requests without a key are never deduplicated.
 ### Soft deletion
 
 `DELETE` sets `deleted_at` and keeps the row. Deleted captures disappear from
-list, get and update. A workspace that only holds soft-deleted captures still
-cannot be deleted (`409`, see Workspaces).
+list, get and update. A workspace that only holds soft-deleted captures can be
+deleted; those rows are then permanently removed (see Workspaces).
 
 Capture response (tags are not included; read them with `GET /api/v1/captures/{capture_id}/tags`):
 
@@ -294,6 +335,7 @@ Capture response (tags are not included; read them with `GET /api/v1/captures/{c
   "source_url": "https://example.com/a",
   "source_domain": "example.com",
   "source_title": "Example page",
+  "source_favicon_url": "https://example.com/favicon.ico",
   "captured_at": "2026-12-01T15:30:48.633000Z",
   "created_at": "2026-12-01T15:30:48.633000Z",
   "updated_at": "2026-12-01T15:30:48.633000Z"
@@ -366,3 +408,10 @@ Lists are ordered alphabetically by name, ignoring case. Concurrent requests
 on the same capture are serialized by a row lock on the capture. The composite
 foreign keys on `capture_tags` guarantee a capture and a tag of different
 owners can never be linked, even if a query were wrong.
+
+## Capture favicons
+
+`captures.source_favicon_url` (nullable `text`, Alembic `c47a9e1d2b60`, CHECK `^https?://`) holds the
+icon URL a client reported. Captures saved earlier, notes, and website-created captures have `null`.
+The website then shows `<source origin>/favicon.ico` (`displayFaviconUrl` in `packages/shared`), and a
+globe icon when that cannot load. Apply the migration before deploying a build that sends the field.
