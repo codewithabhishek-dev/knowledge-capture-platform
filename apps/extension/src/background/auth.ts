@@ -1,4 +1,5 @@
 import { authorizationCodeFromCallback, generatePkce } from "./pkce";
+import { rateLimitMessage, retryAfterSeconds } from "./rate-limit";
 
 const TOKEN_STORAGE_KEY = "extensionAuthTokens";
 const PENDING_STORAGE_KEY = "pendingExtensionAuthorization";
@@ -33,8 +34,23 @@ type ExtensionSession = {
 };
 
 let refreshInProgress: Promise<StoredTokens> | null = null;
+let connectInProgress: Promise<void> | null = null;
 
-export async function connectExtensionAccount(): Promise<void> {
+/**
+ * Runs the authorization flow. The popup closes when the sign-in window takes focus, so the user
+ * can reopen it (or right-click again) while a flow is still running: those calls join the
+ * running flow instead of starting a second one, which would overwrite the pending PKCE state.
+ */
+export function connectExtensionAccount(): Promise<void> {
+  connectInProgress ??= runAuthorizationFlow().finally(() => {
+    connectInProgress = null;
+  });
+  return connectInProgress;
+}
+
+const CONNECTED_PATH = "/app/extension-connected";
+
+async function runAuthorizationFlow(): Promise<void> {
   const clientId = chrome.runtime.id;
   const redirectUri = chrome.identity.getRedirectURL();
   const { codeVerifier, codeChallenge, state } = await generatePkce();
@@ -77,6 +93,19 @@ export async function connectExtensionAccount(): Promise<void> {
   } finally {
     await chrome.storage.session.remove(PENDING_STORAGE_KEY);
   }
+  await openConnectedPage();
+}
+
+// The sign-in window closes the moment the website redirects to the extension's callback, so the
+// website cannot show its own success message. Once the tokens are stored, show it in a normal tab.
+// The URL comes from the build configuration and carries no codes or tokens. This runs once per
+// completed flow (joined calls share it), and a failure here never undoes the connection.
+async function openConnectedPage(): Promise<void> {
+  try {
+    await chrome.tabs.create({ url: new URL(CONNECTED_PATH, webAppUrl()).toString() });
+  } catch {
+    // The popup still shows "Connected"; the tab is a convenience.
+  }
 }
 
 export async function getExtensionSession(): Promise<ExtensionSession | null> {
@@ -112,6 +141,25 @@ export async function getExtensionSession(): Promise<ExtensionSession | null> {
   return (await response.json()) as ExtensionSession;
 }
 
+/**
+ * An access token that is valid now, refreshed first when it is about to expire (or when
+ * `forceRefresh` is set, after the API answered 401). Null means the extension is not
+ * connected (never connected, session expired, or revoked).
+ */
+export async function getValidAccessToken(forceRefresh = false): Promise<string | null> {
+  const stored = await readTokens();
+  if (!stored) return null;
+  if (stored.refreshExpiresAt <= Date.now()) {
+    await clearTokens();
+    return null;
+  }
+  if (!forceRefresh && stored.accessExpiresAt - Date.now() > ACCESS_TOKEN_REFRESH_WINDOW_MS) {
+    return stored.accessToken;
+  }
+  const refreshed = await refreshIfPossible(stored);
+  return refreshed?.accessToken ?? null;
+}
+
 export async function disconnectExtensionAccount(): Promise<void> {
   const tokens = await readTokens();
   if (tokens) {
@@ -121,6 +169,9 @@ export async function disconnectExtensionAccount(): Promise<void> {
         client_id: tokens.clientId,
       });
     } catch (error) {
+      // A rate-limited (429) logout did not revoke anything, so keep the tokens and let the
+      // user retry instead of reporting a disconnect that left the session active.
+      if (error instanceof ApiResponseError && error.status === 429) throw error;
       if (!(error instanceof ApiResponseError) || error.status >= 500) {
         throw new Error("The extension could not revoke its session. Check your connection and try again.");
       }
@@ -131,7 +182,7 @@ export async function disconnectExtensionAccount(): Promise<void> {
 }
 
 async function fetchSession(tokens: StoredTokens): Promise<Response> {
-  return fetch(apiUrl("/extension/session"), {
+  return fetchApi("/extension/session", {
     headers: { Authorization: `Bearer ${tokens.accessToken}` },
   });
 }
@@ -190,18 +241,27 @@ async function clearTokens(): Promise<void> {
 }
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(apiUrl(path), {
+  const response = await fetchApi(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   if (!response.ok) {
-    throw new ApiResponseError(response.status);
+    throw new ApiResponseError(response.status, retryAfterSeconds(response));
   }
   return (await response.json()) as T;
 }
 
-function apiUrl(path: string): string {
+/** `fetch` to the API, turning a network failure into a message the popup can show as is. */
+async function fetchApi(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(apiUrl(path), init);
+  } catch (error) {
+    throw new Error("We could not reach the server. Check your connection and try again.", { cause: error });
+  }
+}
+
+export function apiUrl(path: string): string {
   return `${(import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1").replace(/\/$/, "")}${path}`;
 }
 
@@ -210,7 +270,12 @@ function webAppUrl(): string {
 }
 
 class ApiResponseError extends Error {
-  constructor(readonly status: number) {
-    super(`Extension API request failed with status ${status}`);
+  constructor(
+    readonly status: number,
+    retryAfter: number | null = null,
+  ) {
+    super(
+      status === 429 ? rateLimitMessage(retryAfter) : `Extension API request failed with status ${status}`,
+    );
   }
 }

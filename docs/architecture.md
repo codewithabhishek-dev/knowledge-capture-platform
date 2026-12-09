@@ -15,8 +15,13 @@ user consent before asking FastAPI for an extension authorization code.
 The Manifest V3 extension is a separate React/Vite application. Its popup,
 service worker, and content-script entry points are built to stable paths so
 Chrome can load the generated `dist/` folder. The service worker owns PKCE,
-extension token storage, token refresh, and logout. The content script is not
-registered or injected yet; saving captured text remains future work.
+extension token storage, token refresh, logout and every backend call. The popup
+(`src/popup/`) reads the active tab's selection on demand (`activeTab` +
+`chrome.scripting`, no content script), lets the user pick an existing workspace
+and tags, and saves through the service worker to the same capture API the website
+uses. There is one capture library: extension captures appear in All Captures and
+support the same workspace, tag, search and management features. The manifest is
+generated at build time so its only host permission is the configured API origin.
 
 ## API (`backend`)
 
@@ -24,8 +29,12 @@ The FastAPI application uses a Python `src/` layout. Supabase Auth validates
 website bearer tokens. Extension authorization and session endpoints use the
 existing authorization-code, session, and refresh-token models. SQLAlchemy
 session creation requires an explicitly configured `DATABASE_URL`; Alembic
-configuration lives outside the Python package. Capture and workspace APIs
-remain to be added.
+configuration lives outside the Python package. Website-token REST APIs exist
+for workspaces, captures (full-text search, filters, soft delete), tags and
+capture-tag links; see `api-contract.md`. The capture, workspace and tag read endpoints,
+`POST /captures` and `PUT /captures/{id}/tags` also accept an extension access token
+(scopes `capture:read`/`capture:write`); all other writes are website-only (see
+`auth-flow.md`).
 
 ## Supabase
 

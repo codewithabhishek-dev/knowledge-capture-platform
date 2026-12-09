@@ -64,7 +64,7 @@ export function AuthScreen({ initialMode }: { initialMode: AuthMode }) {
             onKeyDown={(event) =>
               handleTabListKeyDown(event, modeIndex, AUTH_MODE_ORDER.length, (i) => switchMode(AUTH_MODE_ORDER[i]))
             }
-            className="mb-8 grid grid-cols-2 rounded-lg border border-line bg-surface p-1"
+            className="mb-8 grid grid-cols-2 rounded-md border border-line bg-surface p-1"
           >
             {AUTH_MODE_ORDER.map((tabMode) => (
               <button
@@ -95,12 +95,12 @@ export function AuthScreen({ initialMode }: { initialMode: AuthMode }) {
             </div>
 
             {registered && (
-              <p className="mb-5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-200">
+              <p className="mb-5 rounded-md border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-200">
                 Your account is ready. Sign in to continue.
               </p>
             )}
             {notice && (
-              <p role="alert" className="mb-5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+              <p role="alert" className="mb-5 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
                 {notice}
               </p>
             )}
@@ -117,7 +117,7 @@ export function AuthScreen({ initialMode }: { initialMode: AuthMode }) {
             <button
               type="button"
               onClick={() => switchMode(mode === "signin" ? "signup" : "signin")}
-              className="rounded font-medium text-accent underline-offset-4 hover:underline"
+              className="rounded-md font-medium text-brand underline-offset-4 hover:underline"
             >
               {config.switchLabel}
             </button>

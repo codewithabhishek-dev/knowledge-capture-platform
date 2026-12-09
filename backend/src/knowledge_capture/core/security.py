@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Annotated
+from uuid import UUID
 
 import httpx
 from fastapi import Depends, HTTPException, status
@@ -17,6 +18,8 @@ bearer_scheme = HTTPBearer(auto_error=False)
 class AuthenticatedUser:
     id: str
     email: str | None
+    # Set only when the request used an extension token: the session that made it (audit trail).
+    extension_session_id: UUID | None = None
 
 
 @lru_cache

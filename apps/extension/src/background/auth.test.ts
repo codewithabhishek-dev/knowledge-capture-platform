@@ -3,6 +3,7 @@ import {
   connectExtensionAccount,
   disconnectExtensionAccount,
   getExtensionSession,
+  getValidAccessToken,
 } from "./auth";
 
 const clientId = "a".repeat(32);
@@ -22,6 +23,7 @@ function response(body: unknown, status = 200): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
+    headers: new Headers(),
     json: async () => body,
   } as Response;
 }
@@ -95,6 +97,57 @@ describe("extension token lifecycle", () => {
     expect(vi.mocked(fetch).mock.calls[0][1]?.body).toContain("code_verifier");
   });
 
+  it("opens the website's success page once after connecting, without secrets in its URL", async () => {
+    const create = vi.fn().mockResolvedValue({});
+    vi.stubGlobal("chrome", { ...(globalThis as { chrome: object }).chrome, tabs: { create } });
+    vi.mocked(fetch).mockResolvedValue(response(tokenResponse));
+    await Promise.all([connectExtensionAccount(), connectExtensionAccount()]);
+    expect(create).toHaveBeenCalledTimes(1);
+    const url = String(create.mock.calls[0][0].url);
+    expect(new URL(url).pathname).toBe("/app/extension-connected");
+    expect(url).not.toMatch(/code|token|state/i);
+  });
+
+  it("stays connected when the success page cannot be opened", async () => {
+    const create = vi.fn().mockRejectedValue(new Error("no window"));
+    vi.stubGlobal("chrome", { ...(globalThis as { chrome: object }).chrome, tabs: { create } });
+    vi.mocked(fetch).mockResolvedValue(response(tokenResponse));
+    await expect(connectExtensionAccount()).resolves.toBeUndefined();
+    expect(localStorage.extensionAuthTokens).toBeDefined();
+  });
+
+  it("does not open the page when authorization fails", async () => {
+    const create = vi.fn();
+    vi.stubGlobal("chrome", { ...(globalThis as { chrome: object }).chrome, tabs: { create } });
+    launchAuthFlow.mockResolvedValue(undefined);
+    await expect(connectExtensionAccount()).rejects.toThrow();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("joins a running authorization instead of opening a second sign-in window", async () => {
+    vi.mocked(fetch).mockResolvedValue(response(tokenResponse));
+    await Promise.all([connectExtensionAccount(), connectExtensionAccount()]);
+    expect(launchAuthFlow).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/extension/token"))).toHaveLength(1);
+  });
+
+  it("keeps the tokens and reports the wait when a refresh is rate limited", async () => {
+    setTokens({ accessExpiresAt: Date.now() - 1_000 });
+    const limited = { ...response({ detail: "slow down" }, 429), headers: new Headers({ "Retry-After": "42" }) };
+    vi.mocked(fetch).mockResolvedValueOnce(limited as Response);
+
+    await expect(getValidAccessToken()).rejects.toThrow("Try again in 42 seconds");
+    expect(localStorage.extensionAuthTokens).toBeDefined();
+  });
+
+  it("keeps the tokens when the server cannot be reached during a refresh", async () => {
+    setTokens({ accessExpiresAt: Date.now() - 1_000 });
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    await expect(getValidAccessToken()).rejects.toThrow("could not reach the server");
+    expect(localStorage.extensionAuthTokens).toBeDefined();
+  });
+
   it("rejects a callback with a different state without exchanging the code", async () => {
     launchAuthFlow.mockResolvedValueOnce(`${redirectUri}?code=${"K".repeat(43)}&state=wrong`);
 
@@ -157,5 +210,70 @@ describe("extension token lifecycle", () => {
     expect(vi.mocked(fetch).mock.calls[0][0]).toContain("/extension/logout");
     expect(vi.mocked(fetch).mock.calls[0][1]?.body).toContain("old-refresh-token");
     expect(localStorage.extensionAuthTokens).toBeUndefined();
+  });
+
+  describe("rate limiting (429)", () => {
+    it("shows a wait-and-retry message when connecting is rate limited, storing nothing", async () => {
+      vi.mocked(fetch).mockResolvedValue(response({ detail: "Too many requests. Try again later." }, 429));
+      await expect(connectExtensionAccount()).rejects.toThrow("Too many attempts. Wait a minute and try again.");
+      expect(localStorage.extensionAuthTokens).toBeUndefined();
+    });
+
+    it("keeps the tokens when a refresh is rate limited (it is not a revoked session)", async () => {
+      setTokens({ accessExpiresAt: Date.now() - 1_000 });
+      vi.mocked(fetch).mockResolvedValue(response({}, 429));
+      await expect(getValidAccessToken()).rejects.toThrow("Too many attempts");
+      expect(localStorage.extensionAuthTokens).toMatchObject({ refreshToken: "old-refresh-token" });
+    });
+
+    it("does not pretend to disconnect when logout is rate limited: tokens stay for a retry", async () => {
+      setTokens();
+      vi.mocked(fetch).mockResolvedValue(response({}, 429));
+      await expect(disconnectExtensionAccount()).rejects.toThrow("Too many attempts");
+      expect(localStorage.extensionAuthTokens).toBeDefined();
+    });
+  });
+
+  describe("network failure", () => {
+    it("reports an unreachable server with a readable message instead of a raw fetch error", async () => {
+      setTokens();
+      vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+      await expect(getExtensionSession()).rejects.toThrow("We could not reach the server");
+      expect(localStorage.extensionAuthTokens).toBeDefined(); // being offline never signs you out
+    });
+  });
+
+  describe("getValidAccessToken", () => {
+    it("returns null when never connected", async () => {
+      expect(await getValidAccessToken()).toBeNull();
+    });
+
+    it("returns the stored token while it is not about to expire, without any request", async () => {
+      setTokens({ accessExpiresAt: Date.now() + 600_000 });
+      expect(await getValidAccessToken()).toBe("old-access-token");
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("refreshes an expiring token, or any token when forced, and stores the rotated pair", async () => {
+      setTokens({ accessExpiresAt: Date.now() - 1_000 });
+      vi.mocked(fetch).mockResolvedValue(response(tokenResponse));
+      expect(await getValidAccessToken()).toBe(tokenResponse.access_token);
+      expect(localStorage.extensionAuthTokens).toMatchObject({ refreshToken: tokenResponse.refresh_token });
+
+      setTokens({ accessExpiresAt: Date.now() + 600_000 });
+      await getValidAccessToken(true);
+      expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/extension/refresh"))).toHaveLength(2);
+    });
+
+    it("clears the tokens and returns null for an expired refresh token or a revoked session", async () => {
+      setTokens({ refreshExpiresAt: Date.now() - 1_000 });
+      expect(await getValidAccessToken()).toBeNull();
+      expect(localStorage.extensionAuthTokens).toBeUndefined();
+
+      setTokens({ accessExpiresAt: Date.now() - 1_000 });
+      vi.mocked(fetch).mockResolvedValueOnce(response({ detail: "revoked" }, 401));
+      expect(await getValidAccessToken()).toBeNull();
+      expect(localStorage.extensionAuthTokens).toBeUndefined();
+    });
   });
 });

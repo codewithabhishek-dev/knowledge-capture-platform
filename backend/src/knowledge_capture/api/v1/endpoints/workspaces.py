@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from knowledge_capture.api.dependencies import read_access, write_access
 from knowledge_capture.core.security import AuthenticatedUser, get_current_user
 from knowledge_capture.db.session import get_db
 from knowledge_capture.schemas.workspace import (
@@ -17,7 +18,11 @@ from knowledge_capture.services import workspaces
 
 router = APIRouter()
 
+# Website-only: the browser extension's tokens are rejected (least privilege).
 CurrentUser = Annotated[AuthenticatedUser, Depends(get_current_user)]
+# Shared with the extension, which needs the matching scope.
+ReadUser = Annotated[AuthenticatedUser, Depends(read_access)]
+WriteUser = Annotated[AuthenticatedUser, Depends(write_access)]
 DatabaseSession = Annotated[AsyncSession, Depends(get_db)]
 
 # Page size bounds: 50 covers a typical workspace list in one request; 100 caps the
@@ -37,7 +42,7 @@ async def create_workspace(
 
 @router.get("", response_model=list[WorkspaceResponse])
 async def list_workspaces(
-    user: CurrentUser,
+    user: ReadUser,
     db: DatabaseSession,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -48,7 +53,7 @@ async def list_workspaces(
 @router.get("/{workspace_id}", response_model=WorkspaceResponse)
 async def get_workspace(
     workspace_id: UUID,
-    user: CurrentUser,
+    user: ReadUser,
     db: DatabaseSession,
 ) -> WorkspaceResponse:
     return await workspaces.get_workspace(db, user, workspace_id)

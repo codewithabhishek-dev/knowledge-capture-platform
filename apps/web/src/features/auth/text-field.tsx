@@ -26,8 +26,8 @@ export function TextField({ id, label, error, trailing, describedBy, className, 
           aria-invalid={error ? true : undefined}
           aria-describedby={descriptions || undefined}
           className={cn(
-            "h-11 w-full rounded-lg border border-line-strong bg-surface px-3.5 text-sm text-foreground placeholder:text-subtle",
-            "transition-colors focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent/40",
+            "h-11 w-full rounded-md border border-line-strong bg-surface px-3.5 text-sm text-foreground placeholder:text-subtle",
+            "transition-colors focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-accent/40",
             "aria-invalid:border-destructive",
             trailing && "pr-11",
             className,

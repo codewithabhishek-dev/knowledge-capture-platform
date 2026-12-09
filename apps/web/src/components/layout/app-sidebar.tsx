@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookMarked } from "lucide-react";
@@ -15,27 +16,40 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { SearchTrigger } from "@/components/layout/search-trigger";
+import { SidebarTags } from "@/components/layout/sidebar-tags";
+import { SidebarWorkspaces } from "@/components/layout/sidebar-workspaces";
 import { UserMenu } from "@/components/layout/user-menu";
-import { DASHBOARD_HOME, dashboardNavItems, isNavItemActive } from "@/lib/dashboard-navigation";
+import { DASHBOARD_HOME, isNavItemActive, sidebarNavItems } from "@/lib/dashboard-navigation";
 import type { AuthenticatedUser } from "@/types/auth";
 
 interface AppSidebarProps {
   user: AuthenticatedUser;
   onSignOut: () => void;
   signingOut: boolean;
+  onOpenSearch: () => void;
+  onCreateWorkspace: () => void;
+  onCreateTag: () => void;
 }
 
-export function AppSidebar({ user, onSignOut, signingOut }: AppSidebarProps) {
+export function AppSidebar({
+  user,
+  onSignOut,
+  signingOut,
+  onOpenSearch,
+  onCreateWorkspace,
+  onCreateTag,
+}: AppSidebarProps) {
   const pathname = usePathname();
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" className="border-sidebar-border">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" tooltip="Knowledge Capture" asChild>
               <Link href={DASHBOARD_HOME}>
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
                   <BookMarked className="size-4" aria-hidden="true" />
                 </div>
                 <span className="truncate font-semibold">Knowledge Capture</span>
@@ -43,12 +57,17 @@ export function AppSidebar({ user, onSignOut, signingOut }: AppSidebarProps) {
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SearchTrigger onOpen={onOpenSearch} />
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu aria-label="Main navigation">
-              {dashboardNavItems.map((item) => {
+              {sidebarNavItems.map((item) => {
                 const active = isNavItemActive(pathname, item.href);
                 return (
                   <SidebarMenuItem key={item.href}>
@@ -64,6 +83,11 @@ export function AppSidebar({ user, onSignOut, signingOut }: AppSidebarProps) {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        {/* useSearchParams in the lists requires a Suspense boundary. */}
+        <Suspense fallback={null}>
+          <SidebarWorkspaces onCreate={onCreateWorkspace} />
+          <SidebarTags onCreate={onCreateTag} />
+        </Suspense>
       </SidebarContent>
       <SidebarFooter>
         <UserMenu user={user} onSignOut={onSignOut} signingOut={signingOut} />

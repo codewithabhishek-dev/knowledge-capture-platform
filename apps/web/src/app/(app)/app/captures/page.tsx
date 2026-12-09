@@ -1,12 +1,13 @@
-import { Library } from "lucide-react";
-import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-header";
+import { Suspense } from "react";
+import { CapturesView } from "@/features/captures/captures-view";
+
+export const instant = false;
 
 export default function Page() {
+  // CapturesView reads the URL search params, which needs a Suspense boundary.
   return (
-    <div className="space-y-6 p-4 md:p-6">
-      <PageHeader title="All Captures" />
-      <EmptyState icon={Library} title="Coming soon" description="Captured content will appear here once saving from the browser extension is available." />
-    </div>
+    <Suspense fallback={null}>
+      <CapturesView />
+    </Suspense>
   );
 }

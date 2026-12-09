@@ -49,9 +49,9 @@ export function HowItWorks() {
               <span className="pt-0.5 font-mono text-[11px] tracking-wide text-muted-foreground">{number}</span>
               <div>
                 <h3 className="text-[15px] font-semibold tracking-tight text-foreground sm:text-base">{title}</h3>
-                <p className="mt-1.5 max-w-[470px] text-[13px] leading-6 text-secondary sm:text-sm">{description}</p>
+                <p className="mt-1.5 max-w-[470px] text-[13px] leading-6 text-secondary-foreground sm:text-sm">{description}</p>
               </div>
-              <span className="grid size-8 place-items-center rounded-lg border border-border/70 bg-white/[0.025] text-primary/85 transition-colors group-hover:border-primary/20 group-hover:bg-primary/[0.06] sm:size-9">
+              <span className="grid size-8 place-items-center rounded-md border border-border/70 bg-white/[0.025] text-primary/85 transition-colors group-hover:border-primary/20 group-hover:bg-primary/[0.06] sm:size-9">
                 <Icon size={16} aria-hidden="true" />
               </span>
             </li>

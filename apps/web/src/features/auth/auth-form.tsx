@@ -167,8 +167,8 @@ export function AuthForm({ mode, disabled = false, onSubmit, onForgotPassword }:
           <p
             className={
               feedback.tone === "error"
-                ? "mb-5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-                : "mb-5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-200"
+                ? "mb-5 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+                : "mb-5 rounded-md border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-200"
             }
           >
             {feedback.message}
@@ -212,7 +212,7 @@ export function AuthForm({ mode, disabled = false, onSubmit, onForgotPassword }:
                 type="button"
                 onClick={handleForgotPassword}
                 disabled={busy}
-                className="rounded text-accent underline-offset-4 hover:underline disabled:opacity-50"
+                className="rounded-md text-brand underline-offset-4 hover:underline disabled:opacity-50"
               >
                 Forgot password?
               </button>

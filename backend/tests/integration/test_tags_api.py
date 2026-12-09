@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from knowledge_capture.api.dependencies import read_access, write_access
 from knowledge_capture.core.security import AuthenticatedUser, get_current_user
 from knowledge_capture.db.session import get_db
 from knowledge_capture.main import app
@@ -31,6 +32,9 @@ from knowledge_capture.schemas.capture import CaptureCreateRequest
 from knowledge_capture.schemas.tag import TagCreateRequest
 from knowledge_capture.schemas.workspace import WorkspaceCreateRequest
 from knowledge_capture.services import capture_tags, captures, tags, workspaces
+
+# Endpoints shared with the extension use their own auth dependencies; override all of them.
+USER_DEPENDENCIES = (get_current_user, read_access, write_access)
 
 SignIn = Callable[[UUID], None]
 Json = dict[str, object]
@@ -70,15 +74,17 @@ async def client(connection: AsyncConnection) -> AsyncIterator[AsyncClient]:
             yield c
     finally:
         app.dependency_overrides.pop(get_db, None)
-        app.dependency_overrides.pop(get_current_user, None)
+        for dependency in USER_DEPENDENCIES:
+            app.dependency_overrides.pop(dependency, None)
 
 
 @pytest.fixture
 def sign_in() -> SignIn:
     def _sign_in(user_id: UUID) -> None:
-        app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
-            id=str(user_id), email=None
-        )
+        for dependency in USER_DEPENDENCIES:
+            app.dependency_overrides[dependency] = lambda: AuthenticatedUser(
+                id=str(user_id), email=None
+            )
 
     return _sign_in
 

@@ -3,6 +3,7 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from knowledge_capture.core.rate_limit import reset_rate_limits
 from knowledge_capture.main import app
 
 
@@ -20,3 +21,9 @@ def setup_test_env(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setenv("SECRET_KEY", "test-secret-key")
     monkeypatch.setenv("RELOAD", "false")
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits() -> None:
+    """Limits are process-wide state; each test starts with none recorded."""
+    reset_rate_limits()

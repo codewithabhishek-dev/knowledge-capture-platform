@@ -11,10 +11,14 @@ from uuid import uuid4
 import pytest
 from httpx import AsyncClient
 
+from knowledge_capture.api.dependencies import read_access, write_access
 from knowledge_capture.core.security import AuthenticatedUser, get_current_user
 from knowledge_capture.db.session import get_db
 from knowledge_capture.main import app
 from knowledge_capture.schemas.tag import MAX_TAGS_PER_CAPTURE, TagCreateRequest
+
+# Endpoints shared with the extension use their own auth dependencies; override all of them.
+USER_DEPENDENCIES = (get_current_user, read_access, write_access)
 
 TAG_URL = f"/api/v1/tags/{uuid4()}"
 CAPTURE_TAGS_URL = f"/api/v1/captures/{uuid4()}/tags"
@@ -37,11 +41,13 @@ def database_is_never_used() -> Iterator[AsyncMock]:
 
 @pytest.fixture
 def signed_in() -> Iterator[None]:
-    app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
-        id=str(uuid4()), email=None
-    )
+    for dependency in USER_DEPENDENCIES:
+        app.dependency_overrides[dependency] = lambda: AuthenticatedUser(
+            id=str(uuid4()), email=None
+        )
     yield
-    app.dependency_overrides.pop(get_current_user, None)
+    for dependency in USER_DEPENDENCIES:
+        app.dependency_overrides.pop(dependency, None)
 
 
 @pytest.mark.parametrize(

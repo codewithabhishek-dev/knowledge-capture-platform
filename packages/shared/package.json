@@ -6,6 +6,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./theme.css": "./src/theme.css",
+    "./tag-label.css": "./src/tag-label.css",
     "./*": "./src/*.ts"
   },
   "scripts": {

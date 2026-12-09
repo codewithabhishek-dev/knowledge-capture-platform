@@ -1,0 +1,150 @@
+"use client";
+
+import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Plus } from "lucide-react";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
+import { ActiveTagFilters } from "@/features/captures/active-tag-filters";
+import { CaptureDetail } from "@/features/captures/capture-detail";
+import { CaptureEditorDialog } from "@/features/captures/capture-editor-dialog";
+import { CaptureFiltersBar } from "@/features/captures/capture-filters";
+import { CaptureList } from "@/features/captures/capture-list";
+import {
+  countActiveFilters,
+  EMPTY_FILTERS,
+  filtersToSearchParams,
+  parseCaptureFilters,
+  type CaptureFilters,
+} from "@/features/captures/capture-query";
+import { useCaptures } from "@/features/captures/use-captures";
+import { useTags } from "@/features/tags/use-tags";
+import { useWorkspaces } from "@/features/workspaces/use-workspaces";
+import { ApiError } from "@/lib/api-request";
+import { cn } from "@/lib/utils";
+
+// The capture browser. Filters, the open capture and the page number live in the URL, so a
+// view can be shared, reloaded and navigated with the back button.
+export function CapturesView() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const filters = parseCaptureFilters(searchParams);
+  const selectedId = searchParams.get("capture");
+  const [creating, setCreating] = useState(false);
+
+  const { data: workspaces = [] } = useWorkspaces();
+  const { data: tags = [] } = useTags();
+  const list = useCaptures(filters);
+
+  function urlFor(next: CaptureFilters, captureId: string | null): string {
+    const params = filtersToSearchParams(next);
+    if (captureId) params.set("capture", captureId);
+    const query = params.toString();
+    return query ? `${pathname}?${query}` : pathname;
+  }
+
+  function changeFilters(changes: Partial<CaptureFilters>) {
+    // Any filter change returns to page 1 and closes the open capture; paging keeps both.
+    const keepsPosition = "page" in changes;
+    const next = { ...filters, ...(keepsPosition ? {} : { page: 0 }), ...changes };
+    router.replace(urlFor(next, keepsPosition ? selectedId : null), { scroll: false });
+  }
+
+  const hasActiveFilters = countActiveFilters(filters) > 0 || Boolean(filters.q.trim()) || Boolean(filters.workspaceId);
+  const currentWorkspace = workspaces.find((w) => w.id === filters.workspaceId);
+  const listHref = urlFor(filters, null);
+
+  // A tag or workspace id in the URL that no longer exists makes the list answer 404.
+  // Offer to drop that filter instead of a dead end.
+  const missing =
+    list.error instanceof ApiError && list.error.status === 404
+      ? list.error.message === "Tag not found"
+        ? { label: "Remove tag filters", clear: { tagIds: [] } }
+        : list.error.message === "Workspace not found"
+          ? { label: "Show all workspaces", clear: { workspaceId: null } }
+          : null
+      : null;
+
+  return (
+    <PageContainer className="max-w-7xl">
+      <PageHeader
+        title={currentWorkspace?.name ?? "All captures"}
+        description={currentWorkspace?.description ?? undefined}
+        actions={
+          <Button onClick={() => setCreating(true)}>
+            <Plus aria-hidden="true" />
+            New capture
+          </Button>
+        }
+      />
+
+      {/* On small screens an open capture takes the whole view, so the toolbar steps aside. */}
+      <div className={cn(selectedId && "hidden lg:block")}>
+        <CaptureFiltersBar
+          filters={filters}
+          workspaces={workspaces}
+          tags={tags}
+          onChange={changeFilters}
+          onClear={() => router.replace(urlFor(EMPTY_FILTERS, null), { scroll: false })}
+        />
+      </div>
+
+      <div className={cn(selectedId && "hidden lg:block")}>
+        <ActiveTagFilters
+          tagIds={filters.tagIds}
+          tags={tags}
+          onRemove={(id) => changeFilters({ tagIds: filters.tagIds.filter((t) => t !== id) })}
+        />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start">
+        {/* On small screens the detail replaces the list instead of sitting beside it. */}
+        <div className={cn(selectedId && "hidden lg:block")}>
+          <CaptureList
+            captures={list.data}
+            isLoading={list.isLoading}
+            error={list.error}
+            onRetry={() => void list.refetch()}
+            errorAction={missing ? { label: missing.label, onClick: () => changeFilters(missing.clear) } : undefined}
+            workspaces={workspaces}
+            selectedId={selectedId}
+            hrefFor={(id) => urlFor(filters, id)}
+            hasActiveFilters={hasActiveFilters}
+            onClearFilters={() => router.replace(urlFor(EMPTY_FILTERS, null), { scroll: false })}
+            onCreate={() => setCreating(true)}
+            page={filters.page}
+            onPageChange={(page) => changeFilters({ page })}
+          />
+        </div>
+
+        {selectedId ? (
+          <section
+            aria-label="Capture detail"
+            className="min-w-0 lg:sticky lg:top-0 lg:max-h-[calc(100svh-8rem)] lg:overflow-y-auto lg:rounded-md lg:border lg:border-border lg:bg-card lg:p-6"
+          >
+            <CaptureDetail
+              key={selectedId}
+              captureId={selectedId}
+              placeholder={list.data?.find((c) => c.id === selectedId)}
+              backHref={listHref}
+              onDeleted={() => router.replace(listHref, { scroll: false })}
+            />
+          </section>
+        ) : (
+          <p className="hidden rounded-md border border-dashed border-border px-6 py-16 text-center text-sm text-muted-foreground lg:block">
+            Select a capture to read it.
+          </p>
+        )}
+      </div>
+
+      <CaptureEditorDialog
+        open={creating}
+        onOpenChange={setCreating}
+        defaultWorkspaceId={filters.workspaceId}
+        onSaved={(capture) => router.push(urlFor(filters, capture.id), { scroll: false })}
+      />
+    </PageContainer>
+  );
+}

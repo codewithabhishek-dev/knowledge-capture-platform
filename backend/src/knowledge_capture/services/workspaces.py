@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from knowledge_capture.core.security import AuthenticatedUser
+from knowledge_capture.models.captures import Capture
 from knowledge_capture.models.users import User
 from knowledge_capture.models.workspace import Workspace
 from knowledge_capture.schemas.workspace import (
@@ -128,6 +129,16 @@ async def delete_workspace(
             await _lock_user_workspaces(db, user_id)
             workspace = await _owned_workspace(db, user_id, workspace_id)
             was_default = workspace.is_default
+            # Soft-deleted captures are invisible to the user, so they must not keep the
+            # workspace alive: purge them (their tag links cascade). Live captures are left
+            # alone and still block the delete below with a 409.
+            await db.execute(
+                delete(Capture).where(
+                    Capture.workspace_id == workspace.id,
+                    Capture.user_id == user_id,
+                    Capture.deleted_at.is_not(None),
+                )
+            )
             # Delete before promoting: uq_workspaces_one_default is not deferrable, so the
             # old default must be gone first, and a delete blocked by captures (409) fails
             # here, before anything is promoted. The transaction makes both steps atomic.
@@ -209,7 +220,7 @@ def _known_conflict(exc: IntegrityError) -> HTTPException | None:
             detail="Workspace could not be created; please retry",
         )
     if constraint == CAPTURES_WORKSPACE_CONSTRAINT:
-        # Captures are never deleted implicitly; soft-deleted captures still count.
+        # Live captures are never deleted implicitly (soft-deleted ones are purged first).
         return HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Workspace contains captures and cannot be deleted",

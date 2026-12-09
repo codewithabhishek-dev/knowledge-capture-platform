@@ -25,9 +25,9 @@ interface UserMenuProps {
 function UserSummary({ user }: { user: AuthenticatedUser }) {
   return (
     <>
-      <Avatar className="size-8 rounded-lg">
+      <Avatar className="size-8 rounded-md">
         {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
-        <AvatarFallback className="rounded-lg">{getUserInitials(user)}</AvatarFallback>
+        <AvatarFallback className="rounded-md">{getUserInitials(user)}</AvatarFallback>
       </Avatar>
       <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
         <span className="truncate font-medium">{user.name ?? user.email}</span>
@@ -53,7 +53,7 @@ export function UserMenu({ user, onSignOut, signingOut }: UserMenuProps) {
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="min-w-56 rounded-lg"
+            className="min-w-56 rounded-md"
             side={isMobile ? "bottom" : "right"}
             align="end"
             sideOffset={4}

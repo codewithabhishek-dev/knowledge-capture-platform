@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import (
     AsyncConnection,
     AsyncEngine,
@@ -23,12 +24,16 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from knowledge_capture.api.dependencies import read_access, write_access
 from knowledge_capture.core.security import AuthenticatedUser, get_current_user
 from knowledge_capture.db.session import get_db
 from knowledge_capture.main import app
 from knowledge_capture.schemas.capture import CaptureCreateRequest
 from knowledge_capture.schemas.workspace import WorkspaceCreateRequest
 from knowledge_capture.services import captures, workspaces
+
+# Endpoints shared with the extension use their own auth dependencies; override all of them.
+USER_DEPENDENCIES = (get_current_user, read_access, write_access)
 
 SignIn = Callable[[UUID], None]
 Json = dict[str, object]
@@ -68,15 +73,17 @@ async def client(connection: AsyncConnection) -> AsyncIterator[AsyncClient]:
             yield c
     finally:
         app.dependency_overrides.pop(get_db, None)
-        app.dependency_overrides.pop(get_current_user, None)
+        for dependency in USER_DEPENDENCIES:
+            app.dependency_overrides.pop(dependency, None)
 
 
 @pytest.fixture
 def sign_in() -> SignIn:
     def _sign_in(user_id: UUID) -> None:
-        app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
-            id=str(user_id), email=None
-        )
+        for dependency in USER_DEPENDENCIES:
+            app.dependency_overrides[dependency] = lambda: AuthenticatedUser(
+                id=str(user_id), email=None
+            )
 
     return _sign_in
 
@@ -498,6 +505,99 @@ async def test_missing_foreign_and_deleted_captures_return_the_same_404(
     assert len({r.text for r in responses}) == 1
 
 
+# Favicon
+
+
+async def test_favicon_is_stored_and_returned_and_is_optional(
+    client: AsyncClient, connection: AsyncConnection, sign_in: SignIn, alice: UUID
+) -> None:
+    sign_in(alice)
+    workspace_id = await _workspace(client)
+
+    with_icon = await _capture(
+        client, workspace_id, source_favicon_url="https://example.com/static/icon.png"
+    )
+    without_icon = await _capture(client, workspace_id)
+
+    assert with_icon["source_favicon_url"] == "https://example.com/static/icon.png"
+    assert without_icon["source_favicon_url"] is None
+    listed = {c["id"]: c for c in (await client.get("/api/v1/captures")).json()}
+    assert listed[with_icon["id"]]["source_favicon_url"] == "https://example.com/static/icon.png"
+    assert (await _row(connection, without_icon["id"]))["source_favicon_url"] is None
+
+
+async def test_unsafe_favicon_schemes_are_rejected_before_anything_is_stored(
+    client: AsyncClient, connection: AsyncConnection, sign_in: SignIn, alice: UUID
+) -> None:
+    sign_in(alice)
+    workspace_id = await _workspace(client)
+    for url in ("javascript:alert(1)", "data:image/png;base64,AAAA", "file:///etc/passwd"):
+        response = await client.post(
+            "/api/v1/captures",
+            json={
+                "workspace_id": workspace_id,
+                "title": "T",
+                "content": "C",
+                "source_url": "https://example.com/",
+                "source_favicon_url": url,
+            },
+        )
+        assert response.status_code == 422
+    assert await _count(connection, alice) == 0
+
+
+async def test_database_refuses_a_non_http_favicon_even_if_the_api_were_bypassed(
+    client: AsyncClient, connection: AsyncConnection, sign_in: SignIn, alice: UUID
+) -> None:
+    sign_in(alice)
+    capture = await _capture(client, await _workspace(client))
+    with pytest.raises(IntegrityError):
+        await connection.execute(
+            text("update captures set source_favicon_url = 'javascript:alert(1)' where id = :id"),
+            {"id": UUID(capture["id"])},
+        )
+
+
+async def test_changing_the_source_url_drops_the_old_favicon_unless_one_is_sent(
+    client: AsyncClient, sign_in: SignIn, alice: UUID
+) -> None:
+    sign_in(alice)
+    capture = await _capture(
+        client, await _workspace(client), source_favicon_url="https://example.com/favicon.ico"
+    )
+    url = f"/api/v1/captures/{capture['id']}"
+
+    kept = await client.patch(url, json={"title": "Renamed"})
+    assert kept.json()["source_favicon_url"] == "https://example.com/favicon.ico"
+
+    moved = await client.patch(url, json={"source_url": "https://other.example.org/"})
+    assert moved.json()["source_favicon_url"] is None
+
+    replaced = await client.patch(
+        url,
+        json={
+            "source_url": "https://third.example.net/",
+            "source_favicon_url": "https://third.example.net/icon.svg",
+        },
+    )
+    assert replaced.json()["source_favicon_url"] == "https://third.example.net/icon.svg"
+
+
+async def test_captures_saved_before_the_column_existed_read_as_null(
+    client: AsyncClient, connection: AsyncConnection, sign_in: SignIn, alice: UUID
+) -> None:
+    sign_in(alice)
+    capture = await _capture(client, await _workspace(client))
+    # What a pre-migration row looks like: the column was never written.
+    await connection.execute(
+        text("update captures set source_favicon_url = null where id = :id"),
+        {"id": UUID(capture["id"])},
+    )
+    assert (await client.get(f"/api/v1/captures/{capture['id']}")).json()[
+        "source_favicon_url"
+    ] is None
+
+
 # Update
 
 
@@ -679,7 +779,7 @@ async def test_cannot_delete_another_users_capture(
     assert (await _row(connection, bobs["id"]))["deleted_at"] is None
 
 
-async def test_workspace_with_only_soft_deleted_captures_still_cannot_be_deleted(
+async def test_workspace_whose_captures_were_all_deleted_can_be_deleted(
     client: AsyncClient, sign_in: SignIn, alice: UUID
 ) -> None:
     sign_in(alice)
@@ -689,5 +789,39 @@ async def test_workspace_with_only_soft_deleted_captures_still_cannot_be_deleted
 
     response = await client.delete(f"/api/v1/workspaces/{workspace_id}")
 
-    assert response.status_code == 409
-    assert response.json() == {"detail": "Workspace contains captures and cannot be deleted"}
+    assert response.status_code == 204
+    assert (await client.get(f"/api/v1/workspaces/{workspace_id}")).status_code == 404
+
+
+async def test_summary_counts_live_captures_per_workspace(
+    client: AsyncClient, sign_in: SignIn, alice: UUID, bob: UUID
+) -> None:
+    sign_in(bob)
+    await _capture(client, await _workspace(client))
+    sign_in(alice)
+    inbox = await _workspace(client, "Inbox")
+    other = await _workspace(client, "Other")
+    await _workspace(client, "Empty")
+    await _capture(client, inbox)
+    await _capture(client, inbox)
+    gone = await _capture(client, other)
+    await client.delete(f"/api/v1/captures/{gone['id']}")
+
+    summary = (await client.get("/api/v1/captures/summary")).json()
+
+    assert summary["total"] == 2
+    assert summary["created_since"] == 0
+    assert summary["by_workspace"] == [{"workspace_id": inbox, "count": 2}]
+
+
+async def test_summary_counts_captures_since_a_moment(
+    client: AsyncClient, sign_in: SignIn, alice: UUID
+) -> None:
+    sign_in(alice)
+    await _capture(client, await _workspace(client))
+
+    past = (await client.get("/api/v1/captures/summary?since=2000-01-01T00:00:00Z")).json()
+    future = (await client.get("/api/v1/captures/summary?since=2999-01-01T00:00:00Z")).json()
+
+    assert (past["created_since"], future["created_since"]) == (1, 0)
+    assert (await client.get("/api/v1/captures/summary?since=yesterday")).status_code == 422

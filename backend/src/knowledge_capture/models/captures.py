@@ -94,6 +94,13 @@ class Capture(Base):
         nullable=True,
     )
 
+    # The page's declared icon URL as sent by the client. Only stored and linked, never fetched
+    # by the server. NULL for notes, older captures, and pages without a usable icon.
+    source_favicon_url: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
     search_vector: Mapped[TSVECTOR] = mapped_column(
         TSVECTOR,
         Computed(
@@ -159,6 +166,10 @@ class Capture(Base):
         CheckConstraint(
             "capture_type IN ('page', 'selection', 'note')",
             name="ck_captures_capture_type",
+        ),
+        CheckConstraint(
+            "source_favicon_url IS NULL OR source_favicon_url ~* '^https?://'",
+            name="ck_captures_source_favicon_url_http",
         ),
         # Unique indexes
         Index(

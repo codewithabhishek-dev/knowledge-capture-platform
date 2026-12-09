@@ -23,9 +23,26 @@ content into the user's workspaces through a backend service.
 **Implemented**
 - Web application: marketing landing page, sign-in and registration (Supabase
   Auth), auth callback, and an extension consent page.
-- `/app` page: lists the signed-in user's workspaces by querying Supabase
-  directly from the browser (not through the backend). No web UI creates
-  workspaces yet (the backend API can), so the list is empty in practice.
+- Signed-in web shell (`/app`): collapsible glass sidebar (workspaces and tags
+  from the backend API, create-workspace dialog), header, `Ctrl/⌘ K` search
+  palette (full-text capture search plus jumps to pages, workspaces and tags),
+  settings page (Light/Dark/System theme works; other sections are marked
+  unavailable), TanStack Query for server state.
+- Capture management at `/app/captures` (feature code in
+  `apps/web/src/features/captures/`): list with search, workspace, tag, type,
+  format, creation-date and sort filters plus pagination; create (web capture
+  or note), read, edit and soft-delete captures; assign and remove tags on a
+  capture. See "Capture frontend" in §6.
+- Workspace delete: each sidebar workspace has an actions menu with "Delete workspace"
+  (`DeleteWorkspaceDialog`, `useDeleteWorkspace`). The API refuses (409) while the
+  workspace has captures; its message is shown and the dialog stays open. Deleting the
+  default promotes another one (backend). A view filtered to the deleted workspace
+  returns to `/app/captures`.
+- Tag management at `/app/tags` (feature code in `apps/web/src/features/tags/`):
+  list with local name filter, create, rename (`PATCH`), delete (`DELETE`, links
+  removed, captures kept). See "Tag frontend" in §6. The sidebar Tags section
+  reuses the same `useTags` cache, highlights every tag in the URL, and links to
+  `/app/tags` and to tag creation.
 - Extension ↔ backend authorization: authorization code + PKCE (S256),
   extension sessions, rotating refresh tokens, logout and revocation, and a
   protected `GET /api/v1/extension/session` check.
@@ -39,19 +56,36 @@ content into the user's workspaces through a backend service.
   `sort` (PostgreSQL full-text search over `search_vector`). Contract:
   `docs/api-contract.md`.
 
+- Extension capture (popup in `apps/extension/src/popup/`): saves the selected text
+  of the active tab into the same library as the website (one backend, one
+  database, same workspaces and tags). The capture, workspace and tag read
+  endpoints and `POST /captures` / `PUT /captures/{id}/tags` accept an extension
+  access token through `scoped_user(scope)` in `api/dependencies.py`
+  (`read_access` = `capture:read`, `write_access` = `capture:write`); other
+  mutations stay website-only (extension token gets 401). `scoped_user` ends the
+  dependency's read transaction (`db.rollback()`) so services can use
+  `db.begin()`; this resolves the §5 transaction pitfall for these endpoints.
+  Captures carry an optional `source_favicon_url` (extension: declared icon, else `/favicon.ico`; website
+  captures derive `<origin>/favicon.ico` at render time via `displayFaviconUrl` in `packages/shared`; never fetched by
+  the server). Right-click "Save to Knowledge Capture" (`background/context-capture.ts`) only opens a capture
+  window (`popup/index.html?capture=<id>`, the popup's `CaptureScreen`); the Save button there is the only
+  thing that creates a capture. Design tokens and tag colours live in `packages/shared` (`theme.css`,
+  `tag-label.css`, `tag-color.ts`) and are imported by both apps. The popup uses
+  a system font stack (Geist cannot be loaded in an extension page). See
+  `apps/extension/README.md`.
+
 **Not implemented** (never describe these as working)
-- Any extension-authenticated capture endpoint (the capture, workspace and tag
-  APIs accept website tokens only), and vector/semantic search.
-- Saving content from the extension. `src/content/capture.ts` is built but not
-  registered in the manifest or injected.
+- Vector/semantic search.
 - `users` rows on website sign-up. They are created lazily: during extension
   authorization and on a user's first workspace or tag create.
-- Web routes linked from the `/app` nav (`/app/workspace`, `/app/search`,
-  `/app/settings`, `/app/workspace/new`). The `(app)/app/captures`,
-  `extensions`, `workspaces` directories and `src/features/` are empty
-  placeholders.
-- Logging, rate limiting, server-side route protection in Next.js, and
-  readiness checks (`/api/v1/health/ready` returns a static response).
+- Placeholder web routes (not in the sidebar, still "coming soon"):
+  `/app/favorites`, `/app/recent`, `/app/workspaces`. There is no
+  star, recent or archive support in the backend. No workspace rename UI, and no
+  per-tag capture counts (the API offers none).
+- Markdown/HTML rendering of captures: content is always shown as plain text.
+- Updated-date filters in the capture UI (the API supports them).
+- Logging, a shared (multi-instance) rate-limit store, server-side route
+  protection in Next.js, and readiness checks (`/api/v1/health/ready` returns a static response).
 
 ## 2. Verified technology stack
 
@@ -77,16 +111,23 @@ apps/web/src/
     (marketing)/          landing page (Server Component) + client demo component
     (auth)/auth/          login, register, extension consent pages (Client Components)
     auth/callback/        Supabase auth callback
-    (app)/app/            authenticated area; layout checks the session client-side
+    (app)/app/            authenticated area; layout checks the session client-side and
+                          mounts QueryProvider + DashboardLayout; captures/ and settings/
+                          pages are thin server wrappers around feature views
   components/ui/          shadcn/ui primitives
+  components/layout/      app shell: sidebar, header, command search, search trigger, kbd
+  components/providers/   AppThemeProvider (next-themes), QueryProvider (TanStack Query)
+  components/shared/      EmptyState, PageHeader, PageContainer
   components/landing/     landing-page sections
-  lib/                    supabase/client.ts, auth-navigation.ts (safe redirects), utils.ts (cn)
-  features/               README only: intended home for feature code
+  lib/                    supabase/client.ts, api-request.ts (typed backend fetch),
+                          auth-navigation.ts (safe redirects), dashboard-navigation.ts,
+                          format-date.ts, utils.ts (cn)
+  hooks/                  use-auth-session, use-sign-out, use-mobile, use-debounced-value
+  features/               auth/, captures/, workspaces/, tags/, settings/ (see README there)
 apps/extension/
   public/manifest.json    MV3 manifest
   src/background/         service-worker.ts (message router), auth.ts (PKCE flow, tokens), pkce.ts
   src/popup/              React popup (talks to the worker only via messages)
-  src/content/capture.ts  READ_SELECTION handler: built, not registered
 packages/shared/src/      types.ts, api.ts (ApiClient, unused), index.ts
 backend/
   src/knowledge_capture/
@@ -174,9 +215,11 @@ pattern for new owned tables. Register every model in `models/__init__.py`
 - **Pitfall (verified):** an `AsyncSession` starts a transaction automatically
   on its first query. `get_extension_principal` queries the shared session, so
   a service that then calls `db.begin()` fails with `InvalidRequestError: A
-  transaction is already begun on this Session`. No current endpoint combines
-  the two. The first one that does will fail, and the fake-session unit tests
-  will not catch it.
+  transaction is already begun on this Session`. The endpoints that use
+  `scoped_user` (extension-capable capture, workspace and tag routes) avoid it by
+  calling `db.rollback()` after the session lookup; real-database tests cover that.
+  `get_extension_principal` itself (used by `/extension/session`) has no writing
+  service behind it. The fake-session unit tests will not catch this mistake.
 - Rule: exactly one layer owns the transaction in each request. Before adding
   an endpoint that uses a DB-querying dependency together with a service that
   writes, get approval for one consistent fix. Options: end the dependency's
@@ -248,20 +291,114 @@ drives SQLAlchemy `echo`.
 - Redirect targets taken from query strings must go through `safeInternalPath`
   and the helpers in `src/lib/auth-navigation.ts`.
 - Every async UI handles loading, error (`role="alert"`), and empty states.
-  Follow the auth pages. Do not copy `(app)/app/page.tsx`, which ignores
-  Supabase errors and can spin forever if the request throws.
+  Follow the auth pages or `features/captures/capture-list.tsx`.
 - Keep semantic HTML, labels, `aria-*`, keyboard access, and responsive
   Tailwind breakpoints.
-- No form library or schema validator is installed. Validate with typed
-  helpers, and propose a library (for example zod) instead of adding one
+- React Hook Form and Zod are NOT installed (despite earlier plans). Forms use
+  controlled inputs plus typed validation helpers that mirror the backend limits
+  (`features/workspaces/validation.ts`, `features/captures/capture-validation.ts`).
+  Propose a library (for example zod) instead of adding one
   silently.
 - Only `NEXT_PUBLIC_*` values reach the browser, and they are inlined at build
   time. Never put service-role or secret keys in web code or web env files.
 
+### Tag frontend (`apps/web/src/features/tags/`)
+
+- `use-tags.ts` is the only tag data layer: `useTags` (one page, `limit=100`),
+  `useCreateTag`, `useRenameTag`, `useDeleteTag`. Mutations edit the `["tags"]`
+  cache directly (alphabetical, case-insensitive, like the API) instead of
+  refetching. Rename also rewrites `["captures","tags",id]` entries; delete
+  removes the tag from them and invalidates `["captures","list"]`.
+- `tag-validation.ts` mirrors the backend (1-100 chars after trimming, no
+  control characters, case-insensitive duplicate hint). The backend stays
+  authoritative: 409 "A tag with this name already exists" is shown in the dialog.
+- `TagFormDialog` is one dialog for create and rename; `DeleteTagDialog` stays
+  open on error; `TagsView` is the page. The capture tag editor sends the whole
+  set on every change (`PUT` replaces) and each badge has a remove button.
+  `ActiveTagFilters` shows URL tag filters as removable chips; a tag/workspace
+  id in the URL that the API reports as 404 offers a "clear filter" action.
+- **Tags in the capture dialog:** `TagField` (chips + `TagPicker` popover, existing
+  tags only) sits in `CaptureForm`; the form submits the complete `tagIds`.
+  `CaptureEditorDialog` saves the capture first (POST, or PATCH of changed fields),
+  then `PUT /captures/{id}/tags` with the full set. A new capture with no tags, or an
+  edit whose tag set is unchanged, makes no PUT. When editing, the capture's current
+  tags must load first (otherwise the form is replaced by an error with retry, so a
+  save can never wipe tags). If the capture is saved but the PUT fails, the dialog
+  says so, keeps the selection, and "Retry saving tags" repeats only the PUT (no second
+  capture, no repeated PATCH); closing then still opens the created capture. Other
+  field edits after such a failure are not saved by the retry. `useReplaceCaptureTags()`
+  takes `{ captureId, tagIds }` as variables.
+- **Paper-label look:** tags render as `TagLabel` (luggage-tag silhouette, punched hole,
+  CSS in `globals.css` under `.tag-label`, no theme colours in components) and
+  `HangingTags` (one thread into the first label, labels wrap below). Used on capture
+  cards (the card draws the hole and thread), the detail view and the Tags page; the
+  capture dialog keeps its `Badge` chips. Colours: `tag-color.ts` assigns a palette slot
+  per tag from the tag list only (oldest first, preferred slot from an id hash, else the
+  least-used slot), via `useTagColorIndex`; no storage. Up to 12 tags are all different,
+  then colours are shared evenly. The 12 palette entries in `globals.css` must match
+  `TAG_PALETTE_SIZE`.
+- **Cost:** the list API returns no tags, so every capture card calls
+  `GET /captures/{id}/tags` (cached, shared with the detail view): up to 25 extra small
+  requests per page. A tags field on the list response would remove them.
+- Gaps: no per-tag capture counts; only the first 100 tags are loaded; no inline tag creation in the dialog.
+
+### Capture frontend (`apps/web/src/features/captures/`)
+
+Route: `/app/captures` (`(app)/app/captures/page.tsx`: Suspense wrapper around
+`CapturesView`; `export const instant = false` as in the other pages that read
+search params). Master-detail layout: list left, reading pane right; below
+`lg` the detail replaces the list and the toolbar hides.
+
+- **URL state** (`capture-query.ts`, the single source of truth): `q`,
+  `workspace` (sent as `workspace_id`), repeated `tag` (sent as repeated
+  `tag_ids`, AND semantics), `type`, `format`, `from`/`to` (calendar days, sent
+  as UTC day bounds), `sort`, `page` (zero-based, page size 25) and `capture`
+  (the open capture). Defaults are omitted. `sort=relevance` is only valid with
+  `q` (the API answers 422 otherwise); the parser falls back to the default.
+  Dialog state is never in the URL.
+- **Server state** (`use-captures.ts`): keys `["captures","list"|"detail"|"tags"|"search", ...]`.
+  Create/update/delete invalidate the lists and the search palette (`"search"`).
+  Update writes the PATCH response into the detail cache (no detail refetch);
+  delete removes detail and tag cache entries; tag replacement (`PUT`, whole
+  set) writes the result and invalidates lists (tag filters may change).
+  The list uses `keepPreviousData`; the detail view uses the clicked list row
+  as placeholder data.
+  The list also refetches every 15 s (paused while the tab is hidden) and on tab focus
+  (`LIBRARY_REFRESH_MS` in `use-captures.ts`), so captures saved by the browser extension appear
+  without a manual refresh; there is no push channel. Queries never retry 4xx answers (`QueryProvider`).
+- **Components:** `CapturesView` (URL + layout), `CaptureFiltersBar`
+  (toolbar + Filters popover), `CaptureList`/`CaptureListItem`, `CaptureDetail`,
+  `CaptureTags` + `TagPicker` (shared by the tag editor and the tag filter),
+  `CaptureEditorDialog` + `CaptureForm` (one dialog/form for create and edit),
+  `DeleteCaptureDialog` (AlertDialog; stays open on error).
+- **Validation:** `capture-validation.ts` mirrors the backend limits (title
+  1-500, content 1-1,000,000, http/https URL up to 2048, URL required unless
+  the type is `note`). Edits send only changed fields (`capture-changes.ts`);
+  the capture type is not editable.
+- **Errors** (`lib/api-request.ts`, `ApiError` with `status`): 401 shows a
+  session-expired message, string `detail` is shown as is (404, 409), a 422
+  `detail` array becomes "field: message", network failures are status 0, and
+  204 resolves to `undefined`.
+- **Content is always rendered as text** (`whitespace-pre-wrap`), whatever the
+  `content_format`. Never render capture HTML.
+- **Known backend gaps:** list items carry no tags (tags are fetched per open
+  capture, not in the list), no total count (pagination is Previous/Next, "Next"
+  is enabled when a full page came back), no source-domain filter.
+- **Theme and design:** tokens live in `globals.css` (`:root` = light, `.dark`).
+  `--muted`/`--secondary`/`--accent` are the shadcn surface tokens; the landing
+  page's sage colour is `--brand`. Glass material: `--glass-surface`,
+  `--glass-field` (form fields), `--glass-border`, `--glass-shadow`, utilities
+  `glass`, `app-backdrop`, `shadow-glass`. One radius for everything:
+  `--radius` = 0.375rem (Tailwind `rounded-md`); every `--radius-*` step maps to
+  it. `AppThemeProvider` forces dark outside `/app`. After editing
+  `globals.css`, restart `next dev` if styles look stale (Turbopack cache).
+- **Do not** run `shadcn add` without backing up `components/ui/button.tsx`: the
+  CLI overwrites it.
+
 ## 7. Chrome extension conventions (`apps/extension`)
 
 - Entry points are fixed by `vite.config.ts` (`background/service-worker.js`,
-  `content/capture.js`, `popup/index.html`). Keep these output paths stable,
+  `popup/index.html`). Keep these output paths stable,
   because the manifest references them.
 - **The service worker owns auth.** PKCE generation (`pkce.ts`), the
   `chrome.identity.launchWebAuthFlow` flow, token storage, refresh (a single
@@ -271,8 +408,8 @@ drives SQLAlchemy `echo`.
   - Tokens are stored in `chrome.storage.local`.
   - The pending PKCE verifier and state are stored in `chrome.storage.session`.
   - `service-worker.ts` calls `setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })`
-    on both areas. Whether Chrome accepts this for `storage.local` is
-    **unverified** (open issue S2 in §12).
+    on both areas and every action waits for it, failing closed if Chrome refuses.
+    Verified in Chrome for Testing 159 (S2 in §12).
   - Never expose tokens to the popup or content scripts.
   - Never use `localStorage` or any other storage that web pages can reach.
 - **Messaging:**
@@ -282,8 +419,11 @@ drives SQLAlchemy `echo`.
   - New message types must follow the same sender validation and reply shape.
   - Messages from content scripts, once added, are untrusted input.
 - Config: `VITE_API_URL` and `VITE_WEB_APP_URL` are public URLs, not secrets.
-  A new API host must also be added to `host_permissions` in
-  `public/manifest.json`. Request only the permissions you need.
+  `vite.config.ts` (with `src/build-config.ts`) generates the manifest: its only
+  `host_permissions` entry is the API origin. `vite build` is a production build
+  and fails unless both URLs are https; use `build:dev` for localhost defaults.
+  Request only the permissions you need (currently `activeTab`, `contextMenus`,
+  `identity`, `notifications`, `scripting`, `storage`).
 - There is no client secret. The extension is identified by its Chrome ID,
   which the backend matches against `EXTENSION_CLIENTS`.
 
@@ -381,8 +521,9 @@ uv run pytest                            # integration tests skip without TEST_D
     and tag APIs) runs real SQL (`FOR UPDATE`, `ON CONFLICT`, composite
     foreign keys, concurrency) and is skipped unless `TEST_DATABASE_URL` is
     set. CI sets it. Use a database with timezone UTC.
-  - The extension-auth services' SQL is still not exercised against a real
-    database, and RLS behavior is not tested.
+  - The extension auth lifecycle (code use, expiry, PKCE, rotation, replay
+    revocation, logout) is covered on real PostgreSQL by
+    `tests/integration/test_extension_auth_flow.py`; RLS behavior is not tested.
 - **New database-backed tests:**
   - Use `TEST_DATABASE_URL` pointing at a disposable local Postgres prepared
     like CI's (a stub `auth` schema with `auth.users`, the `authenticated`
@@ -509,9 +650,9 @@ Things to keep in mind:
 
 | ID | Issue | Status / how to verify |
 |---|---|---|
-| S1 | **Supabase grants and RLS.** Supabase's default privileges normally grant `anon`/`authenticated` access to new tables in `public`, which Supabase's REST API then exposes. Alembic creates every table there, and only `workspaces` has an RLS policy, which is documented as not yet applied. If those grants are present, anyone with the publishable key could read or modify `captures`, `extension_sessions`, `extension_refresh_tokens`, and others directly, bypassing the backend. The `/app` page relies on the `workspaces` policy alone. | **Unverified.** Check on a non-production database only: `has_table_privilege('authenticated', 'public.<table>', 'SELECT')` and `pg_class.relrowsecurity` for each table. Required fix (a separate, approved migration task): deny-by-default RLS or revoked grants on every `public` table, plus owner policies where browser access is intended. **Audit (disposable DB mimicking Supabase roles):** with default grants, `anon` can read and modify `tags` and every other table but `workspaces`. The backend role in `DATABASE_URL` must own the tables or have `BYPASSRLS` (the `workspaces` policy already blocks a plain role). A deny-by-default fix passed the full integration suite for both role kinds. Not applied anywhere; steps in `docs/auth-flow.md`. |
-| S2 | **Extension token storage.** Refresh and access tokens are in `chrome.storage.local`, which content scripts can read by default. The `setAccessLevel(TRUSTED_CONTEXTS)` call on `storage.local` may not be supported by Chrome. If it rejects, the shared startup promise in `service-worker.ts` makes every popup action return an error. | **Unverified.** Manually test the loaded extension in Chrome (connect, check status, disconnect, and inspect the service-worker console). Do not register any content script until this is resolved. |
-| S3 | No rate limiting on `/extension/authorize`, `/token`, `/refresh`, `/logout`. | Open; design as a separate task. |
+| S1 | **Supabase grants and RLS.** Supabase's default privileges normally grant `anon`/`authenticated` access to new tables in `public`, which Supabase's REST API then exposes. Alembic creates every table there, and only `workspaces` has an RLS policy, which is documented as not yet applied. If those grants are present, anyone with the publishable key could read or modify `captures`, `extension_sessions`, `extension_refresh_tokens`, and others directly, bypassing the backend. The `/app` page relies on the `workspaces` policy alone. | **Unverified.** Check on a non-production database only: `has_table_privilege('authenticated', 'public.<table>', 'SELECT')` and `pg_class.relrowsecurity` for each table. Required fix (a separate, approved migration task): deny-by-default RLS or revoked grants on every `public` table, plus owner policies where browser access is intended. **Audit (disposable DB mimicking Supabase roles):** with default grants, `anon` can read and modify `tags` and every other table but `workspaces`. The backend role in `DATABASE_URL` must own the tables or have `BYPASSRLS` (the `workspaces` policy already blocks a plain role). A deny-by-default fix passed the full integration suite for both role kinds. Not applied anywhere. **The hosted project has not been audited (blocked on the owner):** run `docs/sql/supabase-security-audit.sql`; a tested but unapplied remediation is `docs/sql/proposed-rls-remediation.sql` (needs approval). New tables must also enable RLS. |
+| S2 | **Extension token storage.** Tokens are in `chrome.storage.local`, which content scripts can read by default; the service worker restricts it with `setAccessLevel(TRUSTED_CONTEXTS)`. | **Verified (Chrome for Testing 159 only).** An isolated-world injected script gets "Access to storage is not allowed from this context", page JS has no `chrome.storage`, the worker and popup still work. If Chrome refuses, actions fail closed (unit-tested). Other Chrome versions untested. No content script is registered; keep it that way unless re-verified. |
+| S3 | Rate limiting on `/extension/authorize`, `/deny`, `/token`, `/refresh`, `/logout`. | **Implemented and tested, per process only** (`core/rate_limit.py`, limits in `docs/auth-flow.md`). No shared store exists, so limits multiply with API instances and reset on restart; behind a proxy set `FORWARDED_ALLOW_IPS`. |
 | S4 | `ALGORITHM` can be overridden through the environment. | Open; it should be pinned to `HS256` in code (separate task). |
 | S5 | `/app` route protection is client-side only (no `middleware.ts`/`proxy.ts`). | By design for now. Data protection depends on S1 and on backend checks. |
 

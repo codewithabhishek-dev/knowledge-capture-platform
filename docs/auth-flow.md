@@ -95,6 +95,90 @@ session is created.
 - Disconnecting calls the logout endpoint, revokes the session, and clears the
   extension's local tokens.
 
+## What an extension token may do
+
+Scopes are fixed at authorization (`capture:read`, `capture:write`) and checked on
+every request by `scoped_user(scope)` (`api/dependencies.py`), after confirming the
+session row is active (not revoked, not expired).
+
+| Allowed with an extension token | Needs |
+|---|---|
+| List/read workspaces, tags, captures; read a capture's tags | `capture:read` |
+| Create a capture; replace a capture's tags | `capture:write` |
+
+Everything else (edit or delete captures, remove a single capture tag, create,
+rename or delete workspaces and tags, the extension authorization endpoints) accepts
+only a Supabase website token. An extension token sent there gets `401`, because the
+website-token check does not recognise it (a missing scope on an allowed endpoint is
+`403`). Every query is filtered by the token's user, so another user's data answers
+`404`. Captures saved with an extension token store the session in
+`captures.extension_session_id`; revoking the session keeps the captures.
+
+`scoped_user` ends the read-only transaction its session lookup started
+(`db.rollback()`) before the service opens its own `db.begin()`. Nothing has been
+written on that session at that point, so no work is lost.
+
+## Rate limiting
+
+In-process sliding windows (`core/rate_limit.py`); a limited request gets `429` with
+`Retry-After` (seconds) and the fixed body `{"detail": "Too many requests. Try again later."}`.
+Rejected requests are not recorded, so nobody is locked out longer than the window.
+
+| Endpoint | Limit per minute | Keyed by | Reason |
+|---|---|---|---|
+| `POST /extension/authorize` | 10 and 60 | signed-in user; client address | consent is a human action; the address limit stops floods of bad tokens before they cost a Supabase call |
+| `POST /extension/deny` | 60 | client address | cheap, but unauthenticated-floodable |
+| `POST /extension/token` | 10 | client address | one exchange per connect, plus retries |
+| `POST /extension/refresh` | 30 | client address | about one per 15 minutes per install; generous for shared addresses |
+| `POST /extension/logout` | 10 | client address | rare |
+
+**Limitation:** there is no Redis or shared store in this project, so state is per API
+process (N instances means roughly N times the limits) and resets on restart. Behind a
+reverse proxy uvicorn must trust the proxy (`FORWARDED_ALLOW_IPS`), or all users share the
+proxy's address. The extension treats `429` as "wait and retry": refresh keeps the tokens,
+and a rate-limited logout keeps them too instead of pretending to have revoked the session.
+
+## Token storage
+
+- Access and refresh tokens are in `chrome.storage.local`. The service worker calls
+  `setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })` on `local` and `session`
+  storage at every start, and every action waits for it. If Chrome refuses, actions
+  fail with a generic error and no token is used (fail closed).
+- **Verified** in Google Chrome for Testing 159 (Manifest V3): a script injected
+  into a page in the extension's isolated world (a content-script context) gets
+  "Access to storage is not allowed from this context." for both areas, page
+  JavaScript has no `chrome.storage` at all, and the service worker and popup can
+  still read their own storage. Other Chrome versions were not tested
+  (`setAccessLevel` needs Chrome 102+).
+- The popup is a trusted context, so it *can* read the stored tokens. By design it
+  does not: it only sends messages to the service worker, which rejects messages
+  that do not come from an extension page (`isTrustedExtensionPage`).
+- No content script is registered. The selection is read on demand with
+  `chrome.scripting.executeScript` under `activeTab`; the injected function touches
+  only `window.getSelection()`, the page title and the address.
+- Nothing logs tokens: the backend configures no logging, and the extension never
+  writes tokens to the console.
+
+## What the tests prove
+
+`backend/tests/integration/test_extension_auth_flow.py` runs the lifecycle on real
+PostgreSQL (only the Supabase sign-in lookup is replaced):
+
+- a code works once; an expired code, a wrong verifier, a different client or a
+  different redirect are rejected, and a rejected attempt does not burn the code;
+- state is echoed unchanged in the redirect (the extension checks it, see
+  `pkce.test.ts`/`auth.test.ts`); codes and refresh tokens are stored only as
+  SHA-256 hashes;
+- an expired access token is rejected and a refresh issues a working one; reusing a
+  refresh token revokes the whole session (`refresh_token_replay`) so old and new
+  tokens stop working; logout, a wrong-client logout, and an expired session behave
+  as described above.
+
+Rate limiting is tested in `tests/test_rate_limit.py` (within the limit, over it, the
+`Retry-After` value, independent clients and endpoints, 40 concurrent requests letting exactly 10
+through, recovery after the window). Not covered by an automated test: real Supabase sign-in
+(every browser run so far used a stub Supabase; see `real-auth-test-checklist.md`).
+
 ## Safety checks in plain language
 
 - PKCE proves that the extension exchanging the one-time code is the same one
@@ -118,7 +202,11 @@ session is created.
    `NEXT_PUBLIC_API_URL` in `apps/web/.env.local`.
 2. Set `VITE_WEB_APP_URL` and `VITE_API_URL` in `apps/extension/.env`.
 3. Set `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and a strong
-   random `SECRET_KEY` in `backend/.env`.
+   random `SECRET_KEY` in `backend/.env`. Under Docker Compose that file is the only
+   one the `api` container receives, and the name must be exactly `SECRET_KEY`
+   (`EXTENSION_JWT_SECRET` is not read). If it is missing, `/extension/token` returns
+   `503` and the API logs a line naming `SECRET_KEY`; recreate the container after
+   fixing the file (`docker compose up -d api`).
 4. Load the extension unpacked in Chrome and copy its generated extension ID.
    Configure that ID and its exact Chrome Identity callback in the backend:
 
@@ -140,8 +228,9 @@ for `captures.content_format` and `captures.capture_type`. Review and approve
 migrations before applying them with
 `uv run alembic upgrade head` from `backend/`.
 
-The extension session endpoint is `GET /api/v1/extension/session`. Capture
-creation endpoints are not implemented yet.
+The extension session endpoint is `GET /api/v1/extension/session`. The same
+access token also works on the capture, workspace and tag endpoints within the
+limits in [What an extension token may do](#what-an-extension-token-may-do).
 
 ## Main implementation files
 
@@ -187,7 +276,51 @@ project first):
    has_table_privilege('authenticated', c.oid, 'SELECT') AS auth_select FROM
    pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind =
    'r';`
-3. If any table other than `workspaces` is readable, approve and apply a
+3. Run the full hosted audit (below). It has **not** been run against the hosted
+   project, so hosted RLS and grants remain **unverified** (blocked on you).
+4. If any table is readable by `anon`/`authenticated`, approve and apply a
    migration that enables RLS and revokes `anon`/`authenticated` grants on it
    (it must tolerate roles that do not exist in CI's stub database).
 
+
+### Hosted audit: what to run and what to send back
+
+1. Open the hosted project's Supabase SQL Editor and run **all of**
+   [`docs/sql/supabase-security-audit.sql`](sql/supabase-security-audit.sql). It is one
+   `SELECT` (read-only; verified by running it in a `default_transaction_read_only` session)
+   that returns one JSON document of catalog metadata: no rows, passwords, keys or tokens.
+2. Send back that JSON. If you can, run it a second time over the `DATABASE_URL` connection
+   the backend uses, so the `current_user` section names the backend's role.
+3. Also tell me whether `public` is listed under Exposed schemas in Project Settings > API.
+
+What it checks: for every table in `public` (application tables flagged) the owner, whether
+RLS is enabled/forced, and which of SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER
+`anon`, `authenticated` and `service_role` hold (table or column level); policies; default
+privileges for new tables; role flags (`bypassrls`, superuser) and memberships; schema
+privileges; `SECURITY DEFINER`/executable functions; foreign keys to `auth.users`; Realtime
+publications; the applied migration version.
+
+### Proposed remediation (not applied; requires your approval)
+
+[`docs/sql/proposed-rls-remediation.sql`](sql/proposed-rls-remediation.sql) is deliberately
+outside `alembic/versions`. For every application table it enables RLS, revokes all
+privileges from `anon` and `authenticated`, and stops future tables from being granted to
+them. This is safe for the application because the website uses Supabase only for Auth and
+never queries tables, and the extension only calls FastAPI. It keeps the dormant
+`workspaces_owner_access` policy and does not touch `service_role`.
+
+Tested only on disposable local databases that mimic Supabase's roles and default grants:
+
+| Scenario | Result |
+|---|---|
+| Backend role owns the tables (script run by the owner) | applied; 351 backend tests pass |
+| Backend role is non-owner with `BYPASSRLS` (script run by the owner) | applied; 351 tests pass |
+| Backend role is a plain non-owner | the script **aborts** and changes nothing; the same role on an already-remediated database fails 28 tests, which is the lockout the guard prevents |
+| `backend_role` placeholder left unedited | aborts |
+| After applying | `anon` and `authenticated` hold no privilege on any application table |
+
+Effects to review before approving: browser roles lose all direct table access; the backend
+role named in the script must be an owner or `BYPASSRLS` (check with the audit); every future
+table must also `ENABLE ROW LEVEL SECURITY`; ENABLE RLS needs table ownership, so run it as the
+owner (`postgres` in the SQL Editor), not as a bypass-only role. Do not run it until the hosted
+audit is reviewed.
