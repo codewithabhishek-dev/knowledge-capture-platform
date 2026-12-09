@@ -12,20 +12,23 @@ from uuid import UUID, uuid4
 
 import psycopg
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import Select, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from knowledge_capture.core.security import AuthenticatedUser
+from knowledge_capture.models.capture_tag import CaptureTag
 from knowledge_capture.models.captures import Capture
+from knowledge_capture.models.tag import Tag
 from knowledge_capture.schemas.capture import (
     CaptureCreateRequest,
+    CaptureListQuery,
     CaptureResponse,
-    CaptureType,
     CaptureUpdateRequest,
     check_source_url_rules,
 )
+from knowledge_capture.services.tags import tag_not_found
 from knowledge_capture.services.users import authenticated_user_id
 from knowledge_capture.services.workspaces import (
     CAPTURES_WORKSPACE_CONSTRAINT,
@@ -42,6 +45,16 @@ _PLAIN_UPDATE_FIELDS = (
     "content",
     "source_title",
 )
+
+
+# Newest first is the default; id breaks ties so pages stay stable when timestamps are equal.
+# "relevance" adds the rank in front of this (see list_captures).
+_SORT_ORDERS: dict[str, list[Any]] = {
+    "created_desc": [Capture.created_at.desc(), Capture.id.desc()],
+    "created_asc": [Capture.created_at.asc(), Capture.id.asc()],
+    "updated_desc": [Capture.updated_at.desc(), Capture.id.desc()],
+    "relevance": [Capture.created_at.desc(), Capture.id.desc()],
+}
 
 
 async def create_capture(
@@ -97,22 +110,49 @@ async def create_capture(
 async def list_captures(
     db: AsyncSession,
     user: AuthenticatedUser,
-    limit: int,
-    offset: int,
-    workspace_id: UUID | None = None,
-    capture_type: CaptureType | None = None,
+    query: CaptureListQuery,
 ) -> list[CaptureResponse]:
+    """Search and filter the user's live captures; every given filter must match."""
     user_id = authenticated_user_id(user)
-    query = select(Capture).where(Capture.user_id == user_id, Capture.deleted_at.is_(None))
-    if workspace_id is not None:
-        await _owned_workspace(db, user_id, workspace_id)
-        query = query.where(Capture.workspace_id == workspace_id)
-    if capture_type is not None:
-        query = query.where(Capture.capture_type == capture_type)
+    statement = select(Capture).where(Capture.user_id == user_id, Capture.deleted_at.is_(None))
+    if query.workspace_id is not None:
+        await _owned_workspace(db, user_id, query.workspace_id)
+        statement = statement.where(Capture.workspace_id == query.workspace_id)
+    if query.tag_ids:
+        tag_ids = set(query.tag_ids)
+        await _require_owned_tags(db, user_id, tag_ids)
+        # AND semantics: a capture must carry every requested tag.
+        statement = statement.where(
+            Capture.id.in_(
+                select(CaptureTag.capture_id)
+                .where(CaptureTag.user_id == user_id, CaptureTag.tag_id.in_(tag_ids))
+                .group_by(CaptureTag.capture_id)
+                .having(func.count() == len(tag_ids))
+            )
+        )
+    if query.capture_type is not None:
+        statement = statement.where(Capture.capture_type == query.capture_type)
+    if query.content_format is not None:
+        statement = statement.where(Capture.content_format == query.content_format)
+    statement = _apply_date_range(
+        statement, Capture.created_at, query.created_from, query.created_to
+    )
+    statement = _apply_date_range(
+        statement, Capture.updated_at, query.updated_from, query.updated_to
+    )
+
+    order_by: list[Any] = _SORT_ORDERS[query.sort]
+    if query.q is not None:
+        # websearch_to_tsquery never raises on user text (quotes, "or", "-word" are operators;
+        # anything else is ignored), and the match uses the GIN index on search_vector.
+        ts_query = func.websearch_to_tsquery("english", query.q)
+        statement = statement.where(Capture.search_vector.op("@@")(ts_query))
+        if query.sort == "relevance":
+            order_by = [func.ts_rank(Capture.search_vector, ts_query).desc(), *order_by]
 
     # One query, no relationships loaded. id breaks ties so pages stay stable.
     captures = await db.scalars(
-        query.order_by(Capture.created_at.desc(), Capture.id.desc()).limit(limit).offset(offset)
+        statement.order_by(*order_by).limit(query.limit).offset(query.offset)
     )
     return [CaptureResponse.model_validate(capture) for capture in captures]
 
@@ -168,6 +208,26 @@ async def delete_capture(
     async with db.begin():
         capture = await _owned_capture(db, authenticated_user_id(user), capture_id, lock=True)
         capture.deleted_at = datetime.now(UTC)
+
+
+async def _require_owned_tags(db: AsyncSession, user_id: UUID, tag_ids: set[UUID]) -> None:
+    """404 unless every tag exists and belongs to the user (same answer for foreign tags)."""
+    owned = await db.scalar(
+        select(func.count()).select_from(Tag).where(Tag.user_id == user_id, Tag.id.in_(tag_ids))
+    )
+    if owned != len(tag_ids):
+        raise tag_not_found()
+
+
+def _apply_date_range(
+    statement: Select[Any], column: Any, start: datetime | None, end: datetime | None
+) -> Select[Any]:
+    """Inclusive on both ends."""
+    if start is not None:
+        statement = statement.where(column >= start)
+    if end is not None:
+        statement = statement.where(column <= end)
+    return statement
 
 
 async def _owned_capture(

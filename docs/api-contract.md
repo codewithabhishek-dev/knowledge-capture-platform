@@ -189,7 +189,7 @@ endpoints. A capture or workspace owned by another user, a missing one, and
 | Method | Path | Success | Errors |
 | --- | --- | --- | --- |
 | `POST` | `/api/v1/captures` | `201` capture; `200` existing capture when `client_capture_id` was already used | `404` workspace, `409` key belongs to a deleted capture, `422` |
-| `GET` | `/api/v1/captures?limit=50&offset=0&workspace_id=&capture_type=` | `200` list of captures | `404` workspace, `422` |
+| `GET` | `/api/v1/captures` (search, filters, sorting and paging: see below) | `200` list of captures | `404` workspace or tag, `422` |
 | `GET` | `/api/v1/captures/{capture_id}` | `200` capture | `404`, `422` |
 | `PATCH` | `/api/v1/captures/{capture_id}` | `200` capture | `404` capture or target workspace, `422` |
 | `DELETE` | `/api/v1/captures/{capture_id}` | `204` (soft delete) | `404` (including a repeated delete) |
@@ -218,9 +218,52 @@ other fields reject `null`. The result must still satisfy the `source_url`
 rule for its `capture_type`, otherwise `422` and nothing changes. A new
 `workspace_id` must belong to the signed-in user (`404` otherwise).
 
-List: newest first (`created_at`, then `id`). `limit` is 1–100 (default 50),
-`offset` is 0 or more. Soft-deleted captures are never listed. `workspace_id`
-must be one of the user's workspaces (`404` otherwise).
+### Search, filters, sorting and paging
+
+`GET /api/v1/captures` is both the list and the search endpoint. All parameters
+are optional and every one that is given must match (AND). Soft-deleted captures
+are never returned, and only the signed-in user's captures are ever searched.
+Unknown query parameters (for example `user_id`) are rejected with `422`.
+
+| Parameter | Rules |
+| --- | --- |
+| `q` | Full-text search over `title` (weighted higher) and `content`, up to 200 characters. Blank or whitespace-only `q` is the same as no search. NUL characters are `422` |
+| `workspace_id` | UUID of one of the user's workspaces (`404` otherwise) |
+| `tag_ids` | Repeat the parameter: `tag_ids=<uuid>&tag_ids=<uuid>`. At most 10. Every id must be one of the user's tags (`404` if any is unknown or foreign, with the same body as a missing tag) |
+| `capture_type` | `page`, `selection` or `note` |
+| `content_format` | `text`, `markdown` or `html` |
+| `created_from`, `created_to` | Timezone-aware timestamps, both ends inclusive. Encode a `+` offset as `%2B` or use `Z`. `*_from` after `*_to` is `422` |
+| `updated_from`, `updated_to` | Same rules, on `updated_at` |
+| `sort` | `created_desc` (default, newest first), `created_asc` (oldest first), `updated_desc` (recently updated first), or `relevance` (best text match first; requires `q`, otherwise `422`) |
+| `limit` | 1–100, default 50 |
+| `offset` | 0 or more, default 0 |
+
+**Tag semantics: AND.** `tag_ids=A&tag_ids=B` returns captures that carry both
+tags. This matches how all other filters combine (each one narrows the result)
+and lets a client drill down by adding tags. To get "any of" results, request
+each tag separately. Repeating an id counts once.
+
+**Search semantics.** The text is parsed with PostgreSQL
+`websearch_to_tsquery('english', q)` and matched against the indexed
+`search_vector`, so it never fails on user input:
+
+- Words are stemmed and case is ignored (`run` finds `Running`). All words must
+  match (`python fastapi` finds captures containing both).
+- `"quoted text"` matches the phrase, `-word` excludes a word, and `or`
+  between words matches either.
+- Other punctuation is ignored. Text made only of English stop words (for
+  example `the`) or only of punctuation matches nothing and returns `[]`.
+- Matching is whole (stemmed) words, not substrings or prefixes.
+
+**Ordering.** Every sort ends with `id` as a tie-breaker, so equal timestamps
+(and equal relevance) give a stable order and pages never overlap or skip rows.
+`relevance` ranks by text match, then newest first. Paging (`limit`/`offset`)
+applies after search and filters.
+
+Example: `GET /api/v1/captures?q=FastAPI&workspace_id=<uuid>&tag_ids=<uuid>&capture_type=selection&created_from=2026-01-01T00:00:00Z&sort=relevance`
+returns the user's selection captures in that workspace that carry that tag,
+were created on or after 1 January 2026, and match `FastAPI`, best match first.
+Each item is a capture (see below); tags are not included.
 
 ### Idempotency
 
@@ -237,7 +280,7 @@ use a new key. Requests without a key are never deduplicated.
 list, get and update. A workspace that only holds soft-deleted captures still
 cannot be deleted (`409`, see Workspaces).
 
-Capture response (tags are not included yet):
+Capture response (tags are not included; read them with `GET /api/v1/captures/{capture_id}/tags`):
 
 ```json
 {
@@ -256,3 +299,70 @@ Capture response (tags are not included yet):
   "updated_at": "2026-12-01T15:30:48.633000Z"
 }
 ```
+
+## Tags
+
+Website endpoints. Every request needs the current Supabase access token as a
+Bearer token (missing or invalid: `401`). The owner is always the signed-in
+user: bodies cannot set `user_id` or `id` (any unknown field is rejected with
+`422`). A tag owned by another user returns the same `404` as one that does not
+exist.
+
+| Method | Path | Success | Errors |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/tags` | `201` tag | `409` duplicate name, `422` |
+| `GET` | `/api/v1/tags?limit=50&offset=0` | `200` list of tags | `422` |
+| `GET` | `/api/v1/tags/{tag_id}` | `200` tag | `404`, `422` |
+| `PATCH` | `/api/v1/tags/{tag_id}` | `200` tag | `404`, `409` duplicate name, `422` |
+| `DELETE` | `/api/v1/tags/{tag_id}` | `204` | `404` (including a repeated delete) |
+
+Create and update body: `name`, 1–100 characters after trimming whitespace.
+Control characters (including newlines, tabs and NUL) are rejected with `422`.
+Names are unique per user, ignoring case (`uq_tags_user_name_ci`); the
+database decides, so concurrent duplicates yield one tag and `409`s. The
+stored name keeps the case the client sent. `"name": null` is rejected; an
+empty update body changes nothing.
+
+List: alphabetical, ignoring case (then `id`). `limit` is 1–100 (default 50),
+`offset` is 0 or more.
+
+Deleting a tag removes its links to captures (`ON DELETE CASCADE` on
+`capture_tags`); the captures themselves are kept.
+
+Tag response:
+
+```json
+{
+  "id": "<uuid>",
+  "name": "Reading",
+  "created_at": "2026-12-01T15:30:48.633000Z"
+}
+```
+
+## Capture tags
+
+Same authentication and `404` rules as above. The capture must belong to the
+signed-in user and not be soft-deleted, and every tag must belong to the same
+user. Otherwise the answer is `404`, whether the id is missing or foreign.
+
+| Method | Path | Success | Errors |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/captures/{capture_id}/tags` | `200` list of tags | `404`, `422` |
+| `PUT` | `/api/v1/captures/{capture_id}/tags` | `200` the resulting list of tags | `404` capture or any tag, `422` |
+| `DELETE` | `/api/v1/captures/{capture_id}/tags/{tag_id}` | `204` | `404` (including a link that is already gone) |
+
+`PUT` **replaces the complete tag set**. Body: `{"tag_ids": ["<uuid>", ...]}`,
+at most 50 ids. Tags not listed are detached, listed tags that are not yet
+attached are attached, and an empty list detaches all of them. Repeating the
+same request changes nothing and returns the same result; duplicate ids in one
+request count once. If any id is unknown or belongs to another user the whole
+request fails with `404` and nothing changes. There is no separate "attach one"
+endpoint: use `PUT` with the full set, or `DELETE` to detach a single tag.
+
+`DELETE` removes only the one link; the capture and the tag are kept. Detaching
+a tag that is not attached returns `404`, like deleting a capture twice.
+
+Lists are ordered alphabetically by name, ignoring case. Concurrent requests
+on the same capture are serialized by a row lock on the capture. The composite
+foreign keys on `capture_tags` guarantee a capture and a tag of different
+owners can never be linked, even if a query were wrong.

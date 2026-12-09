@@ -109,6 +109,8 @@ session is created.
   sending users to an unrelated site.
 - PostgreSQL row-level security limits workspace rows to their owner. The
   workspace RLS migration has been added but **has not been applied**.
+- Every other `public` table (including `tags` and `capture_tags`) has no RLS.
+  See [Database grants and RLS (open issue S1)](#database-grants-and-rls-open-issue-s1).
 
 ## Local development setup
 
@@ -149,3 +151,43 @@ creation endpoints are not implemented yet.
 - Extension OAuth and token storage: `apps/extension/src/background/`
 - FastAPI extension auth endpoints: `backend/src/knowledge_capture/api/v1/endpoints/extension_auth.py`
 - FastAPI auth logic: `backend/src/knowledge_capture/services/extension_auth.py`
+
+## Database grants and RLS (open issue S1)
+
+**Status: unresolved and unverified against the hosted database.** Nothing here
+has been applied to Supabase.
+
+What is established (checked on a disposable PostgreSQL that mimics Supabase's
+`anon`/`authenticated`/`service_role` roles and its default grants on new
+`public` tables):
+
+- If those default grants exist, `anon` and `authenticated` can read and write
+  every table except `workspaces` through Supabase's REST API, bypassing the
+  backend: `tags`, `capture_tags`, `captures`, `users`, `extension_sessions`,
+  `extension_refresh_tokens` and `extension_authorization_codes`. Only
+  `workspaces` has RLS and a policy.
+- The backend does not use the service-role API key for the database. It
+  connects as whatever PostgreSQL role is in `DATABASE_URL`. That role must own
+  the tables or have `BYPASSRLS`: with the current schema a plain role is
+  already blocked by the `workspaces` policy, which only names `authenticated`.
+- Deny-by-default (RLS enabled on every table, `REVOKE ALL ... FROM anon,
+  authenticated`, keeping `SELECT` on `workspaces` for `authenticated`) was
+  tested on a copy: the whole integration suite passes when the backend role
+  owns the tables or has `BYPASSRLS`, and the browser roles lose all access.
+
+Manual steps before relying on browser-facing RLS (run against a non-production
+project first):
+
+1. Find the backend role: `SELECT current_user, rolbypassrls FROM pg_roles
+   WHERE rolname = current_user;` using the `DATABASE_URL` connection, and
+   confirm it owns the tables (`SELECT tablename, tableowner FROM pg_tables
+   WHERE schemaname = 'public';`).
+2. Check exposure: `SELECT c.relname, c.relrowsecurity,
+   has_table_privilege('anon', c.oid, 'SELECT') AS anon_select,
+   has_table_privilege('authenticated', c.oid, 'SELECT') AS auth_select FROM
+   pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind =
+   'r';`
+3. If any table other than `workspaces` is readable, approve and apply a
+   migration that enables RLS and revokes `anon`/`authenticated` grants on it
+   (it must tolerate roles that do not exist in CI's stub database).
+
