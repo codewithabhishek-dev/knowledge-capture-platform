@@ -246,6 +246,60 @@ async def revoke_extension_session(
         return True
 
 
+async def revoke_user_extension_sessions(
+    db: AsyncSession,
+    user: AuthenticatedUser,
+) -> tuple[int, int]:
+    """Revoke this website user's extension sessions and outstanding authorization codes."""
+    user_id = authenticated_user_id(user)
+    now = datetime.now(UTC)
+    async with db.begin():
+        sessions = (
+            await db.scalars(
+                select(ExtensionSession)
+                .where(
+                    ExtensionSession.user_id == user_id,
+                    ExtensionSession.revoked_at.is_(None),
+                )
+                .with_for_update()
+            )
+        ).all()
+        for extension_session in sessions:
+            extension_session.revoked_at = now
+            extension_session.revoked_reason = "website_logout"
+
+        authorizations = (
+            await db.scalars(
+                select(ExtensionAuthorizationCode)
+                .where(
+                    ExtensionAuthorizationCode.user_id == user_id,
+                    ExtensionAuthorizationCode.consumed_at.is_(None),
+                    ExtensionAuthorizationCode.expires_at > now,
+                )
+                .with_for_update()
+            )
+        ).all()
+        for authorization in authorizations:
+            authorization.consumed_at = now
+
+    return len(sessions), len(authorizations)
+
+
+async def has_active_extension_session(db: AsyncSession, user: AuthenticatedUser) -> bool:
+    """Whether this website user has an unrevoked, unexpired extension session."""
+    user_id = authenticated_user_id(user)
+    session_id = await db.scalar(
+        select(ExtensionSession.id)
+        .where(
+            ExtensionSession.user_id == user_id,
+            ExtensionSession.revoked_at.is_(None),
+            ExtensionSession.expires_at > datetime.now(UTC),
+        )
+        .limit(1)
+    )
+    return session_id is not None
+
+
 def _validate_client(client_id: str, redirect_uri: str) -> None:
     registered_redirect = settings.EXTENSION_CLIENTS.get(client_id)
     try:

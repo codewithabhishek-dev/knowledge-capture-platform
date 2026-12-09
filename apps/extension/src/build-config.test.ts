@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveBuildUrls, withApiHostPermission } from "./build-config";
+import { resolveBuildUrls, withApiHostPermission, withWebAppConnectable } from "./build-config";
 
 const prod = { VITE_API_URL: "https://api.example.com/api/v1", VITE_WEB_APP_URL: "https://app.example.com" };
 
@@ -36,5 +36,12 @@ describe("withApiHostPermission", () => {
   it("replaces every host permission with the API origin only", () => {
     const manifest = withApiHostPermission({ name: "x", host_permissions: ["http://localhost:8000/*"] }, "https://api.example.com/api/v1");
     expect(manifest).toEqual({ name: "x", host_permissions: ["https://api.example.com/*"] });
+  });
+});
+
+describe("withWebAppConnectable", () => {
+  it("lets only the website origin message the extension", () => {
+    const manifest = withWebAppConnectable({ name: "x" }, "https://app.example.com/some/path");
+    expect(manifest).toEqual({ name: "x", externally_connectable: { matches: ["https://app.example.com/*"] } });
   });
 });

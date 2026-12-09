@@ -74,7 +74,7 @@ export function CaptureFiltersBar({ filters, workspaces, tags, onChange, onClear
           placeholder="Search captures"
           aria-label="Search captures"
           maxLength={200}
-          className="h-9 pl-8"
+          className="h-11 pl-8 sm:h-9"
         />
       </div>
 
@@ -82,7 +82,7 @@ export function CaptureFiltersBar({ filters, workspaces, tags, onChange, onClear
         value={filters.workspaceId ?? ALL}
         onValueChange={(v) => onChange({ workspaceId: v === ALL ? null : v })}
       >
-        <SelectTrigger className="h-9 w-full sm:w-44" aria-label="Workspace">
+        <SelectTrigger className="h-11 w-full sm:h-9 sm:w-44" aria-label="Workspace">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -96,7 +96,7 @@ export function CaptureFiltersBar({ filters, workspaces, tags, onChange, onClear
       </Select>
 
       <Select value={filters.sort} onValueChange={(v) => onChange({ sort: v as CaptureSort })}>
-        <SelectTrigger className="h-9 w-[calc(50%-0.25rem)] sm:w-40" aria-label="Sort captures">
+        <SelectTrigger className="h-11 w-[calc(50%-0.25rem)] sm:h-9 sm:w-40" aria-label="Sort captures">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -110,7 +110,7 @@ export function CaptureFiltersBar({ filters, workspaces, tags, onChange, onClear
 
       <Popover>
         <PopoverTrigger asChild>
-          <Button variant="outline" className="h-9 gap-1.5 bg-glass-field">
+          <Button variant="outline" className="h-11 flex-1 gap-1.5 bg-glass-field sm:h-9 sm:flex-none">
             <SlidersHorizontal aria-hidden="true" />
             Filters
             {activeCount > 0 && (
@@ -120,7 +120,7 @@ export function CaptureFiltersBar({ filters, workspaces, tags, onChange, onClear
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-80 gap-4 p-4">
+        <PopoverContent align="end" className="w-[calc(100vw-2rem)] gap-4 p-4 sm:w-80">
           <div className="grid gap-1.5">
             <Label htmlFor="filter-type">Type</Label>
             <Select
@@ -159,7 +159,7 @@ export function CaptureFiltersBar({ filters, workspaces, tags, onChange, onClear
               </SelectContent>
             </Select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="filter-from">Created from</Label>
               <Input

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import type { Capture, CaptureContentFormat, CaptureType, Workspace } from "@knowledge-capture/shared";
+import { hasMarkdownStructure, structureContent } from "@knowledge-capture/shared";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -79,9 +80,21 @@ export function CaptureForm({
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const submitted = { ...values, workspaceId };
-    const found = validateCaptureForm(submitted);
+    const structured = structureContent(submitted.content, {
+      html: contentFormat === "html" ? submitted.content : undefined,
+      baseUrl: submitted.sourceUrl,
+    });
+    const formattedValues = { ...submitted, content: structured };
+    const found = validateCaptureForm(formattedValues);
     setErrors(found);
-    if (Object.keys(found).length === 0) onSubmit({ values: submitted, contentFormat, tagIds });
+    if (Object.keys(found).length === 0) {
+      const format = contentFormat === "html" && structured === submitted.content
+        ? "html"
+        : contentFormat === "markdown" || hasMarkdownStructure(structured)
+          ? "markdown"
+          : "text";
+      onSubmit({ values: formattedValues, contentFormat: format, tagIds });
+    }
   }
 
   return (

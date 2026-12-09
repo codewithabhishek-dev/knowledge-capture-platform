@@ -16,6 +16,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { CloseSidebarOnNavigate } from "@/components/layout/close-sidebar-on-navigate";
 import { SearchTrigger } from "@/components/layout/search-trigger";
 import { SidebarTags } from "@/components/layout/sidebar-tags";
 import { SidebarWorkspaces } from "@/components/layout/sidebar-workspaces";
@@ -85,6 +86,7 @@ export function AppSidebar({
         </SidebarGroup>
         {/* useSearchParams in the lists requires a Suspense boundary. */}
         <Suspense fallback={null}>
+          <CloseSidebarOnNavigate />
           <SidebarWorkspaces onCreate={onCreateWorkspace} />
           <SidebarTags onCreate={onCreateTag} />
         </Suspense>

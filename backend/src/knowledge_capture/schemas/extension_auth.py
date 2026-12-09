@@ -73,6 +73,15 @@ class ExtensionLogoutResponse(BaseModel):
     revoked: bool
 
 
+class ExtensionSessionsRevokeResponse(BaseModel):
+    revoked_sessions: int
+    cancelled_authorizations: int
+
+
+class ExtensionConnectionResponse(BaseModel):
+    connected: bool
+
+
 class ExtensionSessionResponse(BaseModel):
     user_id: str
     session_id: str

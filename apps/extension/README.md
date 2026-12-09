@@ -97,7 +97,8 @@ reloads and restarts never duplicate the entry.
 **The menu click never saves anything.** It reads the selection, URL and title of the tab
 (`background/context-capture.ts`), keeps them in `chrome.storage.session` (`pending-capture.ts`)
 and opens a small extension window at `popup/index.html?capture=<id>`. That window is the same
-capture screen as the toolbar popup: editable text (prefilled, line breaks and Unicode kept),
+capture screen as the toolbar popup: an editable structured preview (headings, paragraphs, lists,
+code and selected links when the page exposes them), with a restore-original action,
 title, source title and URL, workspace (default preselected), any number of existing tags,
 **Save Capture** and **Cancel**. Only Save creates a capture.
 
@@ -108,6 +109,12 @@ title, source title and URL, workspace (default preselected), any number of exis
 - No selection or a restricted page (`chrome://`, the Web Store, PDF viewer): no window, a
   notification explains why. The click grants `activeTab`; if Chrome refuses to script the page,
   Chrome's own `selectionText` is used (it can lose line breaks).
+
+The extension reads selected-range markup only to recover semantic formatting. It converts that
+markup to Markdown in the popup, never renders source HTML, and saves only after the user confirms.
+If the page cannot be scripted, the Chrome text fallback still receives whitespace and list cleanup
+but cannot recover headings or links absent from the fallback text. The website uses the same shared
+deterministic formatter for manually created captures and renders Markdown as safe document content.
 
 ### Favicons
 
@@ -144,6 +151,19 @@ refresh token rotates; the session lasts 30 days. Only a rejected refresh (400/4
 expired, replayed) clears tokens and shows Connect. Network failures and `429` keep the tokens:
 the popup shows the error with "Try again", and a `429` message uses the server's `Retry-After`.
 Starting Connect again while a sign-in is already running joins that sign-in.
+Disconnecting from the extension opens a reconnect prompt in the website. Signing out of the
+website revokes all extension sessions for that account, so the next extension open shows Connect.
+Once connected, the pinned popup includes an **Open your workspace** link. Completing sign-in
+also opens the website's extension-connected page with workspace and library links.
 
 - Add the production API origin to `host_permissions` in `public/manifest.json`
   (currently only `http://localhost:8000/*`) and set `VITE_API_URL` before building.
+
+## Connecting from the website
+
+The manifest's `externally_connectable.matches` is generated from `VITE_WEB_APP_URL` (website origin
+only). The service worker accepts one external message, `{ type: "AUTH_CONNECT" }`, from that origin
+and runs the same PKCE flow as the popup (the user still approves on the consent page). Unlike a
+popup-started connection, it does not open the "extension connected" tab, so the user stays on the
+current website page. The website needs `NEXT_PUBLIC_EXTENSION_ID` (the extension's Chrome id) to
+address the extension; without it the "Connect Extension" tab explains how to connect from the toolbar.

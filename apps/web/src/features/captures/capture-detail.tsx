@@ -16,6 +16,7 @@ import { useCapture } from "@/features/captures/use-captures";
 import { useWorkspaces } from "@/features/workspaces/use-workspaces";
 import { ApiError } from "@/lib/api-request";
 import { formatDateTime } from "@/lib/format-date";
+import { MarkdownContent } from "@/features/captures/markdown-content";
 
 interface CaptureDetailProps {
   captureId: string;
@@ -85,11 +86,11 @@ export function CaptureDetail({ captureId, placeholder, backHref, onDeleted }: C
     <article className="space-y-6" aria-labelledby="capture-heading">
       {backLink}
       <header className="space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <h2 id="capture-heading" className="text-xl font-semibold tracking-tight break-words">
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
+          <h2 id="capture-heading" className="min-w-0 text-xl font-semibold tracking-tight break-words sm:flex-1">
             {capture.title}
           </h2>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex w-full shrink-0 items-center gap-1 sm:w-auto">
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil aria-hidden="true" />
               Edit
@@ -140,13 +141,20 @@ export function CaptureDetail({ captureId, placeholder, backHref, onDeleted }: C
       </dl>
 
       <section aria-label="Content" className="space-y-2">
-        {capture.content_format !== "text" && (
-          <p className="text-xs text-muted-foreground">
-            {CONTENT_FORMAT_LABELS[capture.content_format]} source, shown as plain text.
-          </p>
+        {capture.content_format === "markdown" ? (
+          <MarkdownContent content={capture.content} />
+        ) : (
+          <>
+            {capture.content_format === "html" && (
+              <p className="text-xs text-muted-foreground">
+                {CONTENT_FORMAT_LABELS[capture.content_format]} source, shown as plain text.
+              </p>
+            )}
+            <div className="max-w-[68ch] text-[15px] leading-7 break-words whitespace-pre-wrap">
+              {capture.content}
+            </div>
+          </>
         )}
-        {/* Content is always rendered as text: never as HTML, whatever its format. */}
-        <div className="max-w-[68ch] text-[15px] leading-7 break-words whitespace-pre-wrap">{capture.content}</div>
       </section>
 
       <CaptureEditorDialog open={editing} onOpenChange={setEditing} capture={capture} />

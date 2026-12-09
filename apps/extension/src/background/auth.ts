@@ -41,16 +41,19 @@ let connectInProgress: Promise<void> | null = null;
  * can reopen it (or right-click again) while a flow is still running: those calls join the
  * running flow instead of starting a second one, which would overwrite the pending PKCE state.
  */
-export function connectExtensionAccount(): Promise<void> {
-  connectInProgress ??= runAuthorizationFlow().finally(() => {
+export function connectExtensionAccount(options: { openConnectedPage?: boolean } = {}): Promise<void> {
+  // A connect started from the website must not navigate: the user is already on the website
+  // and sees the new status in place. Joined calls share the flow that is already running.
+  connectInProgress ??= runAuthorizationFlow(options.openConnectedPage ?? true).finally(() => {
     connectInProgress = null;
   });
   return connectInProgress;
 }
 
 const CONNECTED_PATH = "/app/extension-connected";
+const DISCONNECTED_PATH = "/app/extension-connected?disconnected=1";
 
-async function runAuthorizationFlow(): Promise<void> {
+async function runAuthorizationFlow(showConnectedPage: boolean): Promise<void> {
   const clientId = chrome.runtime.id;
   const redirectUri = chrome.identity.getRedirectURL();
   const { codeVerifier, codeChallenge, state } = await generatePkce();
@@ -93,7 +96,7 @@ async function runAuthorizationFlow(): Promise<void> {
   } finally {
     await chrome.storage.session.remove(PENDING_STORAGE_KEY);
   }
-  await openConnectedPage();
+  if (showConnectedPage) await openConnectedPage();
 }
 
 // The sign-in window closes the moment the website redirects to the extension's callback, so the
@@ -179,6 +182,15 @@ export async function disconnectExtensionAccount(): Promise<void> {
   }
   await clearTokens();
   await chrome.storage.session.remove(PENDING_STORAGE_KEY);
+  await openDisconnectedPage();
+}
+
+async function openDisconnectedPage(): Promise<void> {
+  try {
+    await chrome.tabs.create({ url: new URL(DISCONNECTED_PATH, webAppUrl()).toString() });
+  } catch {
+    // The extension is already disconnected; the website prompt is a convenience.
+  }
 }
 
 async function fetchSession(tokens: StoredTokens): Promise<Response> {
@@ -267,6 +279,11 @@ export function apiUrl(path: string): string {
 
 function webAppUrl(): string {
   return import.meta.env.VITE_WEB_APP_URL ?? "http://localhost:3000";
+}
+
+/** The only website origin allowed to ask the extension to connect (see externally_connectable). */
+export function webAppOrigin(): string {
+  return new URL(webAppUrl()).origin;
 }
 
 class ApiResponseError extends Error {

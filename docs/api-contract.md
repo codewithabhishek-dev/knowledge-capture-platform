@@ -102,6 +102,12 @@ Both exchange and refresh return:
 }
 ```
 
+### `GET /api/v1/extension/connection`
+
+Website endpoint (Supabase bearer token). Answers `{"connected": true|false}`: whether the user
+has an unrevoked, unexpired extension session. The website's "Connect Extension" tab uses it
+(rechecked when the tab regains focus, and after a connect attempt).
+
 ### `GET /api/v1/extension/session`
 
 Protected extension endpoint. Requires the extension access token as a Bearer
@@ -131,12 +137,17 @@ A missing scope is `403`. Everything else (`PATCH`/`DELETE` captures, deleting a
 capture tag, any workspace or tag create/update/delete) accepts website tokens
 only; an extension token gets `401`.
 
-Extension captures use `capture_type: "selection"`, `content_format: "text"`,
-`title` (user-editable), `content` (the selected text), `source_url`,
+Extension captures use `capture_type: "selection"`, `content_format: "markdown"`
+when structuring adds Markdown syntax (otherwise `"text"`), `title` (user-editable),
+`content` (the reviewed structured selection), `source_url`,
 `source_title` (the original page title), `source_favicon_url` (the page's declared icon,
 else `<origin>/favicon.ico`, else `null`) and a `client_capture_id` UUID (a
 repeat returns `200` with the original capture). The popup then sends
 `PUT /captures/{id}/tags` with the complete tag set.
+
+`POST /extension/sessions/revoke` requires a website Supabase bearer token. Website logout uses
+this endpoint to revoke all of that user's active extension sessions and cancel unused extension
+authorization codes before clearing the website session.
 
 ## Workspaces
 

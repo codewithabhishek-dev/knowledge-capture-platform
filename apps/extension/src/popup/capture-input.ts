@@ -1,10 +1,12 @@
 import { MAX_CONTENT_LENGTH, MAX_TITLE_LENGTH, MAX_URL_LENGTH, isHttpUrl, type PageInfo } from "./page-info";
+import { hasMarkdownStructure, structureContent, type CaptureContentFormat, type Workspace } from "@knowledge-capture/shared";
 import type { NewCapture } from "../background/capture-api";
-import type { Workspace } from "@knowledge-capture/shared";
 
 export interface CaptureDraft {
   title: string;
   workspaceId: string;
+  content?: string;
+  contentFormat?: CaptureContentFormat;
 }
 
 /**
@@ -19,21 +21,24 @@ export function buildCapture(
   clientCaptureId: string,
 ): { capture: NewCapture } | { error: string } {
   const title = draft.title.trim();
-  if (!page.selection) return { error: "Select some text on the page first." };
-  if (page.selection.length > MAX_CONTENT_LENGTH) return { error: "The selection is too long to save (over 1,000,000 characters)." };
+  const content = draft.content ?? page.selection;
+  if (!page.selection || !content.trim()) return { error: "Select some text on the page first." };
+  if (content.length > MAX_CONTENT_LENGTH) return { error: "The selection is too long to save (over 1,000,000 characters)." };
   if (!title) return { error: "Enter a title." };
   if (title.length > MAX_TITLE_LENGTH) return { error: `Keep the title under ${MAX_TITLE_LENGTH} characters.` };
   if (!draft.workspaceId) return { error: "Choose a workspace." };
   if (page.url.length > MAX_URL_LENGTH || !isHttpUrl(page.url)) return { error: "This page's address cannot be saved." };
 
+  const structuredContent = structureContent(content);
+  if (structuredContent.length > MAX_CONTENT_LENGTH) return { error: "The structured selection is too long to save (over 1,000,000 characters)." };
   return {
     capture: {
       client_capture_id: clientCaptureId,
       workspace_id: draft.workspaceId,
       capture_type: "selection",
-      content_format: "text",
+      content_format: draft.contentFormat ?? (hasMarkdownStructure(structuredContent) ? "markdown" : "text"),
       title,
-      content: page.selection,
+      content: structuredContent,
       source_url: page.url,
       source_title: page.title.slice(0, MAX_TITLE_LENGTH) || null,
       source_favicon_url: page.faviconUrl,

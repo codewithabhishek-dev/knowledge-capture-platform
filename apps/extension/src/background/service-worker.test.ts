@@ -16,6 +16,7 @@ vi.mock("./auth", () => ({
   connectExtensionAccount: vi.fn(),
   disconnectExtensionAccount: vi.fn(),
   getExtensionSession: vi.fn(),
+  webAppOrigin: () => "https://app.example.com",
 }));
 
 type Listener = (
@@ -27,6 +28,11 @@ type Listener = (
 const uuid = "11111111-1111-4111-8111-111111111111";
 const trusted = { id: "ext-id", url: "chrome-extension://ext-id/popup/index.html" };
 let listener: Listener;
+let externalListener: (
+  message: unknown,
+  sender: { origin?: string },
+  sendResponse: (reply: unknown) => void,
+) => boolean;
 
 beforeEach(async () => {
   vi.resetModules();
@@ -36,6 +42,7 @@ beforeEach(async () => {
       id: "ext-id",
       getURL: () => "chrome-extension://ext-id/",
       onMessage: { addListener: (fn: Listener) => (listener = fn) },
+      onMessageExternal: { addListener: (fn: typeof externalListener) => (externalListener = fn) },
       onInstalled: { addListener: vi.fn() },
       onStartup: { addListener: vi.fn() },
     },
@@ -119,5 +126,50 @@ describe("service worker capture messages", () => {
     const { ExtensionApiError } = await import("./api");
     captureApi.loadOrganization.mockRejectedValue(new ExtensionApiError(401, "Connect your account to continue."));
     expect(await send({ type: "LOAD_ORGANIZATION" })).toEqual({ error: "Connect your account to continue.", status: 401 });
+  });
+});
+
+describe("connect request from the website", () => {
+  beforeEach(async () => {
+    const auth = await import("./auth");
+    vi.mocked(auth.connectExtensionAccount).mockReset();
+  });
+
+  it("starts the existing connect flow for the configured website origin only", async () => {
+    const auth = await import("./auth");
+    vi.mocked(auth.connectExtensionAccount).mockResolvedValue(undefined);
+    vi.mocked(auth.getExtensionSession).mockResolvedValue({ user_id: "u1" } as never);
+    const reply = vi.fn();
+
+    expect(externalListener({ type: "AUTH_CONNECT" }, { origin: "https://app.example.com" }, reply)).toBe(true);
+    await vi.waitFor(() => expect(reply).toHaveBeenCalled());
+
+    // The website is already open, so the flow must not open the "connected" page in a new tab.
+    expect(auth.connectExtensionAccount).toHaveBeenCalledTimes(1);
+    expect(auth.connectExtensionAccount).toHaveBeenCalledWith({ openConnectedPage: false });
+    expect(reply).toHaveBeenCalledWith({ data: { connected: true } });
+  });
+
+  it("ignores other origins and other message types", async () => {
+    const auth = await import("./auth");
+    const reply = vi.fn();
+
+    expect(externalListener({ type: "AUTH_CONNECT" }, { origin: "https://evil.example.com" }, reply)).toBe(false);
+    expect(externalListener({ type: "AUTH_DISCONNECT" }, { origin: "https://app.example.com" }, reply)).toBe(false);
+    expect(externalListener({ type: "CREATE_CAPTURE" }, { origin: "https://app.example.com" }, reply)).toBe(false);
+
+    expect(auth.connectExtensionAccount).not.toHaveBeenCalled();
+    expect(reply).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed connect without leaking details", async () => {
+    const auth = await import("./auth");
+    vi.mocked(auth.connectExtensionAccount).mockRejectedValue(new Error("Authorization was interrupted."));
+    const reply = vi.fn();
+
+    externalListener({ type: "AUTH_CONNECT" }, { origin: "https://app.example.com" }, reply);
+    await vi.waitFor(() => expect(reply).toHaveBeenCalled());
+
+    expect(reply).toHaveBeenCalledWith({ error: "Authorization was interrupted.", status: undefined });
   });
 });

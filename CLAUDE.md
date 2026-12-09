@@ -46,6 +46,9 @@ content into the user's workspaces through a backend service.
 - Extension ↔ backend authorization: authorization code + PKCE (S256),
   extension sessions, rotating refresh tokens, logout and revocation, and a
   protected `GET /api/v1/extension/session` check.
+- Header "Connect Extension" tab (`apps/web/src/features/extension/connect-extension-tab.tsx`): shown while
+  `GET /extension/connection` reports no active session; click sends `AUTH_CONNECT` to the extension
+  (`NEXT_PUBLIC_EXTENSION_ID`, `externally_connectable`), which runs the normal PKCE flow without opening a tab.
 - Database schema (Alembic) for users, workspaces, captures, tags, and
   extension auth.
 - Website REST APIs (Supabase bearer token, backend-owned transactions):
@@ -82,7 +85,8 @@ content into the user's workspaces through a backend service.
   `/app/favorites`, `/app/recent`, `/app/workspaces`. There is no
   star, recent or archive support in the backend. No workspace rename UI, and no
   per-tag capture counts (the API offers none).
-- Markdown/HTML rendering of captures: content is always shown as plain text.
+- Capture Markdown is rendered as safe headings, paragraphs, lists, code and links. Saved HTML is
+  still shown as plain text; it is never rendered as HTML.
 - Updated-date filters in the capture UI (the API supports them).
 - Logging, a shared (multi-instance) rate-limit store, server-side route
   protection in Next.js, and readiness checks (`/api/v1/health/ready` returns a static response).

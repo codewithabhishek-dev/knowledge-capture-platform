@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Capture, Tag, Workspace } from "@knowledge-capture/shared";
+import { hasMarkdownStructure, structureContent } from "@knowledge-capture/shared";
 import { pickDefaultWorkspace } from "./capture-input";
 import { discardPendingCapture, readPendingCapture } from "../background/pending-capture";
 import { readActivePage, type PageReadResult } from "./page-info";
@@ -36,6 +37,7 @@ export function CaptureScreen({ pendingId, onSignedOut }: CaptureScreenProps) {
   const [title, setTitle] = useState("");
   // The text to save: starts as the selection and may be edited before saving.
   const [text, setText] = useState("");
+  const [contentFormat, setContentFormat] = useState<"text" | "markdown">("text");
   const [workspaceId, setWorkspaceId] = useState("");
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [outcome, setOutcome] = useState<Outcome>({ kind: "idle" });
@@ -49,7 +51,12 @@ export function CaptureScreen({ pendingId, onSignedOut }: CaptureScreenProps) {
     setPage(result);
     if (result.kind === "ok") {
       setTitle((current) => current || result.page.title);
-      setText(result.page.selection);
+      const structured = structureContent(result.page.selection, {
+        html: result.page.selectionHtml,
+        baseUrl: result.page.url,
+      });
+      setText(structured);
+      setContentFormat(hasMarkdownStructure(structured) ? "markdown" : "text");
     }
   }
 
@@ -80,8 +87,8 @@ export function CaptureScreen({ pendingId, onSignedOut }: CaptureScreenProps) {
       const created = outcome.kind === "tags_failed" ? outcome.capture : undefined;
       setOutcome({ kind: "saving" });
       const result = await saveCapture(worker, {
-        page: { ...page.page, selection: text.trim() },
-        draft: { title, workspaceId },
+        page: page.page,
+        draft: { title, workspaceId, content: text.trim(), contentFormat },
         tagIds,
         clientCaptureId: clientCaptureId.current,
         created,
@@ -150,7 +157,8 @@ export function CaptureScreen({ pendingId, onSignedOut }: CaptureScreenProps) {
       <SourcePreview page={page} onRetry={() => void readPage()} />
 
       <div className="field-group">
-        <label htmlFor="capture-text">Selected text</label>
+        <label htmlFor="capture-text">Structured preview</label>
+        <p className="hint">Review and edit the formatted selection before saving.</p>
         <textarea
           id="capture-text"
           className="field field-text"
@@ -159,6 +167,19 @@ export function CaptureScreen({ pendingId, onSignedOut }: CaptureScreenProps) {
           rows={5}
           disabled={saving || tagsFailed}
         />
+        {page?.kind === "ok" && page.page.selection !== text && (
+          <button
+            type="button"
+            className="button button-outline button-xs"
+            onClick={() => {
+              setText(page.page.selection);
+              setContentFormat("text");
+            }}
+            disabled={saving || tagsFailed}
+          >
+            Restore original selection
+          </button>
+        )}
       </div>
 
       <div className="field-group">

@@ -99,3 +99,13 @@ async def test_expired_access_token_is_rejected() -> None:
         await get_extension_principal(credentials, FakeSession(session))  # type: ignore[arg-type]
 
     assert exc_info.value.status_code == 401
+
+
+def test_connection_state_requires_a_website_token() -> None:
+    from fastapi.testclient import TestClient
+
+    from knowledge_capture.main import app
+
+    response = TestClient(app).get("/api/v1/extension/connection")
+
+    assert response.status_code == 401

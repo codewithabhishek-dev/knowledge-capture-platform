@@ -34,6 +34,22 @@ describe("buildCapture", () => {
     expect(result).toMatchObject({ capture: { title: "Renamed", source_title: "Original page title" } });
   });
 
+  it("saves the editable structured preview as Markdown and keeps source metadata", () => {
+    const result = buildCapture(page, {
+      ...draft,
+      content: "## API Guide\n\n- Request\n- Response",
+      contentFormat: "markdown",
+    }, id);
+    expect(result).toMatchObject({
+      capture: {
+        content_format: "markdown",
+        content: "## API Guide\n\n- Request\n- Response",
+        source_url: page.url,
+        source_title: page.title,
+      },
+    });
+  });
+
   it("refuses an empty selection, never saving anything", () => {
     expect(buildCapture({ ...page, selection: "" }, draft, id)).toEqual({ error: "Select some text on the page first." });
   });

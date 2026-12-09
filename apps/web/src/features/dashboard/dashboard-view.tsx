@@ -44,12 +44,12 @@ export function DashboardView() {
   );
 
   return (
-    <PageContainer className="max-w-[96rem] space-y-6 lg:flex lg:gap-6 lg:space-y-0 lg:h-[calc(100svh-3.5rem)] lg:min-h-[52rem] lg:flex-col">
+    <PageContainer className="max-w-[96rem] space-y-6 xl:flex xl:h-[calc(100svh-3.5rem)] xl:min-h-[40rem] xl:flex-col xl:gap-6 xl:space-y-0">
       <DashboardWelcome actions={actions} />
       <DashboardStats />
-      <div className="grid gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:min-h-0 xl:flex-1">
         <RecentCaptures onCreate={() => setCreatingCapture(true)} />
-        <div className="scroll-subtle flex min-h-0 min-w-0 flex-col gap-6 lg:overflow-y-auto lg:pr-1">
+        <div className="scroll-subtle flex min-w-0 flex-col gap-6 xl:min-h-0 xl:overflow-y-auto xl:pr-1">
           <HowToUse hasCaptures={(summary.data?.total ?? 0) > 0} />
           <WorkspaceOverview onCreate={() => setCreatingWorkspace(true)} />
         </div>

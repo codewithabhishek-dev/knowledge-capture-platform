@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { apiRequest } from "@/lib/api-request";
+import { EXTENSION_CONNECTED_FLAG } from "@/features/extension/connection-flag";
+import { setLocalFlag } from "@/hooks/use-local-flag";
 
 export function useSignOut() {
   const router = useRouter();
@@ -13,6 +16,14 @@ export function useSignOut() {
     setSigningOut(true);
     setError("");
     try {
+      try {
+        await apiRequest("/extension/sessions/revoke", { method: "POST" });
+      } catch {
+        setError("We could not disconnect the browser extension. Please try signing out again.");
+        return;
+      }
+      setLocalFlag(EXTENSION_CONNECTED_FLAG, false);
+
       const { error: signOutError } = await createSupabaseBrowserClient().auth.signOut();
       if (signOutError) {
         setError("We could not sign you out. Please try again.");

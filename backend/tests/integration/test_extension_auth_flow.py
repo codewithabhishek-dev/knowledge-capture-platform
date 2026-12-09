@@ -368,3 +368,27 @@ async def test_a_website_token_endpoint_does_not_accept_an_extension_token(
     )
 
     assert response.status_code in (401, 503)
+
+
+async def test_the_website_sees_the_real_connection_state(
+    client: AsyncClient, connection: AsyncConnection, user_id: UUID
+) -> None:
+    assert (await client.get(f"{API}/connection")).json() == {"connected": False}
+
+    tokens = await _connect(client)
+    assert (await client.get(f"{API}/connection")).json() == {"connected": True}
+
+    await client.post(
+        f"{API}/logout", json={"refresh_token": tokens["refresh_token"], "client_id": CLIENT_ID}
+    )
+    assert (await client.get(f"{API}/connection")).json() == {"connected": False}
+
+    await _connect(client)
+    await connection.execute(
+        text(
+            "UPDATE extension_sessions SET created_at = now() - interval '10 seconds', "
+            "expires_at = now() - interval '1 second' WHERE user_id = :u"
+        ),
+        {"u": user_id},
+    )
+    assert (await client.get(f"{API}/connection")).json() == {"connected": False}

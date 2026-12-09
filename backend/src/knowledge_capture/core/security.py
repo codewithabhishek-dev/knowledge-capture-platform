@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Annotated
@@ -11,6 +12,7 @@ from supabase_auth.errors import AuthApiError, AuthError, AuthRetryableError
 
 from knowledge_capture.core.config import settings
 
+logger = logging.getLogger(__name__)
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
@@ -48,12 +50,14 @@ def get_current_user(
         response = supabase_client.auth.get_user(credentials.credentials)
     except AuthApiError as exc:
         if exc.status is not None and exc.status >= status.HTTP_500_INTERNAL_SERVER_ERROR:
+            logger.warning("Supabase Auth returned a server error (status=%s)", exc.status)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Supabase Auth is unavailable",
             ) from exc
         raise _unauthorized() from exc
     except AuthRetryableError as exc:
+        logger.warning("Supabase Auth request failed transiently (status=%s)", exc.status)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Supabase Auth is unavailable",
@@ -61,6 +65,7 @@ def get_current_user(
     except AuthError as exc:
         raise _unauthorized() from exc
     except httpx.HTTPError as exc:
+        logger.warning("Supabase Auth transport failed (%s)", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Supabase Auth is unavailable",

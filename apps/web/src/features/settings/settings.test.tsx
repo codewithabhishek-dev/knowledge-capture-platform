@@ -19,6 +19,8 @@ import { WorkspaceSettings } from "./workspace-settings";
 const wrap = (ui: React.ReactNode) =>
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
+const openSecurity = () => fireEvent.click(screen.getByRole("button", { name: "Security" }));
+
 afterEach(cleanup);
 beforeEach(() => { apiRequest.mockReset(); updateUser.mockReset(); });
 
@@ -41,8 +43,36 @@ describe("AccountSettings", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("Session expired");
   });
 
+  it("shows the name and the read-only email, with only the name editable", () => {
+    wrap(<AccountSettings />);
+    expect(screen.getAllByText("ada@example.test").length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Ada L" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect((screen.getByLabelText("Full name") as HTMLInputElement).value).toBe("Ada");
+  });
+
+  it("keeps password management in its own Security section", () => {
+    wrap(<AccountSettings />);
+    expect(screen.queryByLabelText("New password")).toBeNull();
+    openSecurity();
+    expect(screen.getByLabelText("New password")).toBeTruthy();
+    expect(screen.queryByLabelText("Full name")).toBeNull();
+    expect(screen.getByRole("button", { name: "Security" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("can reveal and hide a password", () => {
+    wrap(<AccountSettings />);
+    openSecurity();
+    const field = screen.getByLabelText("New password") as HTMLInputElement;
+    expect(field.type).toBe("password");
+    fireEvent.click(screen.getAllByRole("button", { name: "Show password" })[0]);
+    expect(field.type).toBe("text");
+  });
+
   it("rejects short and mismatched passwords without calling the service", () => {
     wrap(<AccountSettings />);
+    openSecurity();
     fireEvent.change(screen.getByLabelText("New password"), { target: { value: "short" } });
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     expect(screen.getByRole("alert").textContent).toMatch(/at least 8/);
@@ -56,6 +86,7 @@ describe("AccountSettings", () => {
   it("changes the password", async () => {
     updateUser.mockResolvedValue({ error: null });
     wrap(<AccountSettings />);
+    openSecurity();
     fireEvent.change(screen.getByLabelText("New password"), { target: { value: "long-enough-1" } });
     fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "long-enough-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));

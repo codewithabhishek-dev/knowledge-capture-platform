@@ -46,7 +46,7 @@ export function DashboardLayout({
         />
         <SidebarInset className="h-svh min-w-0 overflow-hidden bg-transparent">
           <DashboardHeader onOpenSearch={() => setSearchOpen(true)} />
-          <main className="min-h-0 flex-1 overflow-y-auto">
+          <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-[env(safe-area-inset-bottom)]">
             {signOutError && (
               <p role="alert" className="px-4 pt-4 text-sm text-destructive">
                 {signOutError}

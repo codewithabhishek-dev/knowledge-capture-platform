@@ -16,7 +16,7 @@ const faqs = [
   {
     question: "How does the browser extension sign in?",
     answer:
-      "You approve the connection from the web application. The extension keeps its own session, separate from your website session, and you can disconnect it at any time.",
+      "You approve the connection from the web application. The extension keeps its own session, and you can disconnect it from the extension or by signing out of the website.",
   },
   {
     question: "Is my data shared with other people?",
