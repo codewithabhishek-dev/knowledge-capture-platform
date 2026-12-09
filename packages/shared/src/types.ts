@@ -39,6 +39,13 @@ export interface Capture {
   updated_at: string;
 }
 
+/** Mirrors the backend `TagResponse` schema (`/api/v1/tags`). */
+export interface Tag {
+  id: string;
+  name: string;
+  created_at: string;
+}
+
 export interface WorkspaceMember {
   id: string;
   workspace_id: string;

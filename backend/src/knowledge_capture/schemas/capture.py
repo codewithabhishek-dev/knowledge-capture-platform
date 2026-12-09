@@ -118,3 +118,54 @@ class CaptureResponse(BaseModel):
     captured_at: datetime
     created_at: datetime
     updated_at: datetime
+
+
+CaptureSort = Literal["created_desc", "created_asc", "updated_desc", "relevance"]
+
+# A tag filter is an AND over the ids, so each one adds a join condition; 10 is far more
+# than a useful filter needs and bounds the query.
+MAX_TAG_FILTERS = 10
+# Search text bounds the work done parsing the query; titles are at most 500 characters.
+SearchText = Annotated[str, Field(max_length=200, pattern=r"^[^\x00]*$")]
+
+
+class CaptureListQuery(BaseModel):
+    """Query parameters of `GET /captures`: pagination, filters, search and sorting.
+
+    Every filter is optional and all given filters must match (AND).
+    """
+
+    # Unknown parameters are rejected so a misspelled filter is not silently ignored.
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    # Same page size bounds as the workspace and tag lists.
+    limit: Annotated[int, Field(ge=1, le=100)] = 50
+    offset: Annotated[int, Field(ge=0)] = 0
+    # Full-text search over title and content. Blank text means "no search".
+    q: SearchText | None = None
+    workspace_id: UUID | None = None
+    tag_ids: Annotated[list[UUID], Field(max_length=MAX_TAG_FILTERS)] = Field(default_factory=list)
+    capture_type: CaptureType | None = None
+    content_format: ContentFormat | None = None
+    created_from: AwareDatetime | None = None
+    created_to: AwareDatetime | None = None
+    updated_from: AwareDatetime | None = None
+    updated_to: AwareDatetime | None = None
+    sort: CaptureSort = "created_desc"
+
+    @field_validator("q")
+    @classmethod
+    def blank_search_is_no_search(cls, q: str | None) -> str | None:
+        return q or None
+
+    @model_validator(mode="after")
+    def check_ranges_and_sort(self) -> "CaptureListQuery":
+        for start, end, name in (
+            (self.created_from, self.created_to, "created"),
+            (self.updated_from, self.updated_to, "updated"),
+        ):
+            if start is not None and end is not None and start > end:
+                raise ValueError(f"{name}_from must not be after {name}_to")
+        if self.sort == "relevance" and self.q is None:
+            raise ValueError("sort=relevance requires a search query (q)")
+        return self

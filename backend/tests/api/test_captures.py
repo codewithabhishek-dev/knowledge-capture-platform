@@ -137,7 +137,25 @@ async def test_update_rejects_invalid_or_untrusted_fields(
 
 
 @pytest.mark.parametrize(
-    "query", ["limit=0", "limit=101", "offset=-1", "capture_type=video", "workspace_id=x"]
+    "query",
+    [
+        "limit=0",
+        "limit=101",
+        "offset=-1",
+        "capture_type=video",
+        "content_format=pdf",
+        "workspace_id=x",
+        "tag_ids=x",
+        "sort=oldest",
+        "sort=relevance",  # needs a search query
+        "q=a%00b",
+        f"q={'x' * 201}",
+        "created_from=2026-02-01T00:00:00Z&created_to=2026-01-01T00:00:00Z",
+        "updated_from=2026-02-01T00:00:00Z&updated_to=2026-01-01T00:00:00Z",
+        "created_from=2026-02-01T00:00:00",  # naive datetime
+        f"user_id={uuid4()}",  # unknown parameters are rejected, never ignored
+        "&".join(f"tag_ids={uuid4()}" for _ in range(11)),  # more than the 10-tag limit
+    ],
 )
 async def test_list_rejects_invalid_query(
     async_client: AsyncClient, signed_in: None, query: str

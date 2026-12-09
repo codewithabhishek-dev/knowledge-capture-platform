@@ -24,20 +24,28 @@ content into the user's workspaces through a backend service.
 - Web application: marketing landing page, sign-in and registration (Supabase
   Auth), auth callback, and an extension consent page.
 - `/app` page: lists the signed-in user's workspaces by querying Supabase
-  directly from the browser (not through the backend). Nothing in the codebase
-  creates workspaces yet, so the list is empty in practice.
+  directly from the browser (not through the backend). No web UI creates
+  workspaces yet (the backend API can), so the list is empty in practice.
 - Extension ↔ backend authorization: authorization code + PKCE (S256),
   extension sessions, rotating refresh tokens, logout and revocation, and a
   protected `GET /api/v1/extension/session` check.
 - Database schema (Alembic) for users, workspaces, captures, tags, and
   extension auth.
+- Website REST APIs (Supabase bearer token, backend-owned transactions):
+  workspaces (`/api/v1/workspaces`), captures (`/api/v1/captures`, soft
+  delete, idempotent create), tags (`/api/v1/tags`) and capture-tag links
+  (`/api/v1/captures/{id}/tags`, `PUT` replaces the whole set). Capture search
+  and filtering is `GET /api/v1/captures` with `q`, `tag_ids`, date ranges and
+  `sort` (PostgreSQL full-text search over `search_vector`). Contract:
+  `docs/api-contract.md`.
 
 **Not implemented** (never describe these as working)
-- Any capture, workspace, tag, or search API endpoint.
+- Any extension-authenticated capture endpoint (the capture, workspace and tag
+  APIs accept website tokens only), and vector/semantic search.
 - Saving content from the extension. `src/content/capture.ts` is built but not
   registered in the manifest or injected.
-- Creating workspaces, or `users` rows on website sign-up. `users` rows are
-  created only during extension authorization.
+- `users` rows on website sign-up. They are created lazily: during extension
+  authorization and on a user's first workspace or tag create.
 - Web routes linked from the `/app` nav (`/app/workspace`, `/app/search`,
   `/app/settings`, `/app/workspace/new`). The `(app)/app/captures`,
   `extensions`, `workspaces` directories and `src/features/` are empty
@@ -284,7 +292,7 @@ drives SQLAlchemy `echo`.
 **Tables** (Alembic head `b1962f7d4a31`)
 - `users`: app profile. Primary key = foreign key to `auth.users.id`
   (cascade). Created lazily (`INSERT … ON CONFLICT DO NOTHING`) during
-  extension authorization only.
+  extension authorization and on a user's first workspace or tag create.
 - `workspaces`: `owner_user_id`. Case-insensitive unique name per owner, and at
   most one default workspace per owner.
 - `captures`: owned by `user_id`, belongs to a workspace of the same owner
@@ -361,19 +369,20 @@ corepack pnpm test:e2e                                     # Playwright; starts 
 uv sync                                  # installs the dev group by default
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src
-uv run pytest                            # no database needed (see below)
+uv run pytest                            # integration tests skip without TEST_DATABASE_URL (see below)
 ```
 
-- **Backend tests do not use PostgreSQL.**
-  - Service and API tests use in-memory fakes (`FakeAsyncSession`, a stub
-    session in `tests/api/test_extension_auth.py`).
+- **Most backend tests do not use PostgreSQL; the integration tests do.**
+  - Extension-auth service tests use in-memory fakes (`FakeAsyncSession`);
+    `tests/api/test_*.py` cover authentication and request validation with a
+    mocked session.
   - Migration tests load the migration file and mock `op`.
-  - The only real-database test, `tests/integration/test_db.py`, is skipped
-    unless `TEST_DATABASE_URL` is set.
-  - As a result, the services' real SQL (`FOR UPDATE`, `ON CONFLICT`,
-    composite foreign keys, RLS) is not exercised by pytest. CI only applies
-    the migrations (`alembic upgrade head`) and runs `alembic check` against
-    its Postgres service.
+  - `tests/integration/` (database, delete rules, and the workspace, capture
+    and tag APIs) runs real SQL (`FOR UPDATE`, `ON CONFLICT`, composite
+    foreign keys, concurrency) and is skipped unless `TEST_DATABASE_URL` is
+    set. CI sets it. Use a database with timezone UTC.
+  - The extension-auth services' SQL is still not exercised against a real
+    database, and RLS behavior is not tested.
 - **New database-backed tests:**
   - Use `TEST_DATABASE_URL` pointing at a disposable local Postgres prepared
     like CI's (a stub `auth` schema with `auth.users`, the `authenticated`
@@ -500,7 +509,7 @@ Things to keep in mind:
 
 | ID | Issue | Status / how to verify |
 |---|---|---|
-| S1 | **Supabase grants and RLS.** Supabase's default privileges normally grant `anon`/`authenticated` access to new tables in `public`, which Supabase's REST API then exposes. Alembic creates every table there, and only `workspaces` has an RLS policy, which is documented as not yet applied. If those grants are present, anyone with the publishable key could read or modify `captures`, `extension_sessions`, `extension_refresh_tokens`, and others directly, bypassing the backend. The `/app` page relies on the `workspaces` policy alone. | **Unverified.** Check on a non-production database only: `has_table_privilege('authenticated', 'public.<table>', 'SELECT')` and `pg_class.relrowsecurity` for each table. Required fix (a separate, approved migration task): deny-by-default RLS or revoked grants on every `public` table, plus owner policies where browser access is intended. |
+| S1 | **Supabase grants and RLS.** Supabase's default privileges normally grant `anon`/`authenticated` access to new tables in `public`, which Supabase's REST API then exposes. Alembic creates every table there, and only `workspaces` has an RLS policy, which is documented as not yet applied. If those grants are present, anyone with the publishable key could read or modify `captures`, `extension_sessions`, `extension_refresh_tokens`, and others directly, bypassing the backend. The `/app` page relies on the `workspaces` policy alone. | **Unverified.** Check on a non-production database only: `has_table_privilege('authenticated', 'public.<table>', 'SELECT')` and `pg_class.relrowsecurity` for each table. Required fix (a separate, approved migration task): deny-by-default RLS or revoked grants on every `public` table, plus owner policies where browser access is intended. **Audit (disposable DB mimicking Supabase roles):** with default grants, `anon` can read and modify `tags` and every other table but `workspaces`. The backend role in `DATABASE_URL` must own the tables or have `BYPASSRLS` (the `workspaces` policy already blocks a plain role). A deny-by-default fix passed the full integration suite for both role kinds. Not applied anywhere; steps in `docs/auth-flow.md`. |
 | S2 | **Extension token storage.** Refresh and access tokens are in `chrome.storage.local`, which content scripts can read by default. The `setAccessLevel(TRUSTED_CONTEXTS)` call on `storage.local` may not be supported by Chrome. If it rejects, the shared startup promise in `service-worker.ts` makes every popup action return an error. | **Unverified.** Manually test the loaded extension in Chrome (connect, check status, disconnect, and inspect the service-worker console). Do not register any content script until this is resolved. |
 | S3 | No rate limiting on `/extension/authorize`, `/token`, `/refresh`, `/logout`. | Open; design as a separate task. |
 | S4 | `ALGORITHM` can be overridden through the environment. | Open; it should be pinned to `HS256` in code (separate task). |
