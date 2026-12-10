@@ -58,9 +58,12 @@ ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
 # Browser-facing API URL: must be reachable from the user's browser (not the
 # Compose-internal http://api:8000).
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+# Extension id for the "Connect Extension" tab; empty disables starting the flow from the website.
+ARG NEXT_PUBLIC_EXTENSION_ID=
 ENV NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL} \
     NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY} \
-    NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+    NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
+    NEXT_PUBLIC_EXTENSION_ID=${NEXT_PUBLIC_EXTENSION_ID}
 
 RUN pnpm --filter @knowledge-capture/web build
 

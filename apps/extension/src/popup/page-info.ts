@@ -13,6 +13,8 @@ export interface PageInfo {
   title: string;
   /** The selected text, trimmed at both ends and otherwise exactly as selected. */
   selection: string;
+  /** Serialized selected markup, when readable, used only to recover headings, lists and links. */
+  selectionHtml?: string;
   /** The page's icon (declared, else /favicon.ico on its origin); null if the page address is unusable. */
   faviconUrl: string | null;
 }
@@ -20,6 +22,7 @@ export interface PageInfo {
 /** What the injected function reports; everything in it is untrusted page content. */
 export interface PageReading {
   selection: string;
+  selectionHtml?: string;
   title: string;
   url: string;
   /** Raw `href` values of the page's icon links, best first. */
@@ -38,7 +41,19 @@ export type PageReadResult =
 
 /** Runs inside the page (injected), so it must not reference anything outside itself. */
 export function readSelectionInPage(): PageReading {
-  let selection = window.getSelection()?.toString() ?? "";
+  const pageSelection = window.getSelection();
+  let selection = pageSelection?.toString() ?? "";
+  let selectionHtml = "";
+  try {
+    if (pageSelection?.rangeCount) {
+      const container = document.createElement("div");
+      container.appendChild(pageSelection.getRangeAt(0).cloneContents());
+      // The serialized markup is used as parser input, never injected into the extension UI.
+      if (container.innerHTML.length <= 1_000_000) selectionHtml = container.innerHTML;
+    }
+  } catch {
+    selectionHtml = "";
+  }
   if (!selection) {
     // Text selected inside an input or textarea is not part of window.getSelection().
     const field = document.activeElement;
@@ -59,7 +74,7 @@ export function readSelectionInPage(): PageReading {
   } catch {
     iconHrefs = [];
   }
-  return { selection, title: document.title, url: location.href, iconHrefs, baseUrl };
+  return { selection, ...(selectionHtml ? { selectionHtml } : {}), title: document.title, url: location.href, iconHrefs, baseUrl };
 }
 
 function faviconFor(value: Record<string, unknown>, pageUrl: string): string | null {
@@ -84,9 +99,12 @@ export function parsePageInfo(raw: unknown, tab: { url?: string; title?: string 
   if (!isHttpUrl(url)) return null;
 
   const selection = typeof value.selection === "string" ? value.selection.trim() : "";
+  const selectionHtml = typeof value.selectionHtml === "string" && value.selectionHtml.length <= 1_000_000
+    ? value.selectionHtml
+    : undefined;
   const pageTitle = typeof value.title === "string" ? value.title.trim() : "";
   const title = pageTitle || tab.title?.trim() || new URL(url).hostname;
-  return { url, title, selection, faviconUrl: faviconFor(value, url) };
+  return { url, title, selection, ...(selectionHtml ? { selectionHtml } : {}), faviconUrl: faviconFor(value, url) };
 }
 
 export async function readActivePage(): Promise<PageReadResult> {

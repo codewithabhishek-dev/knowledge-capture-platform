@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { SettingsGroup } from "@/features/settings/settings-layout";
 import { useUpdateWorkspace, useWorkspaces } from "@/features/workspaces/use-workspaces";
 import { validateWorkspaceForm, type WorkspaceFormErrors } from "@/features/workspaces/validation";
 
@@ -33,7 +35,12 @@ function WorkspaceRow({ workspace }: { workspace: Workspace }) {
     <form onSubmit={handleSubmit} noValidate className="grid gap-3 rounded-md border border-border bg-glass-field p-4">
       <div className="grid gap-2">
         <Label htmlFor={`ws-name-${workspace.id}`}>
-          Name{workspace.is_default && <span className="ml-2 text-xs font-normal text-muted-foreground">Default</span>}
+          Name
+          {workspace.is_default && (
+            <Badge variant="secondary" className="ml-2">
+              Default
+            </Badge>
+          )}
         </Label>
         <Input id={`ws-name-${workspace.id}`} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={Boolean(errors.name)} />
         {errors.name && <p role="alert" className="text-sm text-destructive">{errors.name}</p>}
@@ -53,7 +60,7 @@ function WorkspaceRow({ workspace }: { workspace: Workspace }) {
 
 export function WorkspaceSettings() {
   const { data, isLoading, error, refetch } = useWorkspaces();
-  if (isLoading) return <Skeleton className="h-40 rounded-md" aria-busy="true" />;
+  if (isLoading) return <Skeleton className="h-40 max-w-xl rounded-md" aria-busy="true" />;
   if (error) {
     return (
       <div role="alert" className="space-y-2 text-sm">
@@ -62,6 +69,16 @@ export function WorkspaceSettings() {
       </div>
     );
   }
-  if (!data?.length) return <p className="text-sm text-muted-foreground">You have no workspaces yet.</p>;
-  return <div className="grid max-w-xl gap-3">{data.map((w) => <WorkspaceRow key={w.id} workspace={w} />)}</div>;
+  if (!data?.length) {
+    return (
+      <div className="max-w-xl rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+        You have no workspaces yet. Create one from the sidebar.
+      </div>
+    );
+  }
+  return (
+    <SettingsGroup title="Your workspaces" description="Rename a workspace or edit its description.">
+      <div className="grid max-w-xl gap-3">{data.map((w) => <WorkspaceRow key={w.id} workspace={w} />)}</div>
+    </SettingsGroup>
+  );
 }

@@ -44,6 +44,11 @@ ALLOWED_HOSTS=["http://localhost:3000"]
 The backend uses the publishable key to initialize its Supabase client.
 Supabase Auth validates user access tokens; the service-role key is not used
 for ordinary user-token verification and must remain server-only.
+If an API request returns `503` with `Supabase Auth is unavailable`, the API
+logs a safe failure category (upstream status or transport exception type),
+never the access token, key, URL, or upstream error body. Check those API logs,
+confirm `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are set for the same
+Supabase project, and restart/recreate the API process after changing them.
 `SECRET_KEY` signs short-lived extension access JWTs. Set `EXTENSION_CLIENTS`
 to a JSON object mapping each Chrome extension ID to its exact
 `chrome.identity.getRedirectURL()` callback before allowing extension

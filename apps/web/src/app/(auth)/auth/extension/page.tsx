@@ -9,6 +9,8 @@ import {
   isExpectedExtensionCallback,
   validateExtensionAuthorization,
 } from "@/lib/auth-navigation";
+import { BookOpen, PenLine, Puzzle } from "lucide-react";
+import { AuthorizationShell } from "@/features/extension/authorization-shell";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export default function ExtensionAuthorizationPage() {
@@ -162,86 +164,89 @@ function ExtensionAuthorizationContent({ serializedParams }: { serializedParams:
   if (loading && !requestError) return <AuthorizationStatus text="Checking your account..." />;
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-zinc-50 px-4 py-12 dark:bg-black">
-      <section className="w-full max-w-lg rounded-md bg-white p-8 shadow-md dark:bg-zinc-900">
-        <p className="mb-2 text-sm font-medium uppercase tracking-wide text-blue-600">
-          Knowledge Capture
+    <AuthorizationShell>
+      <div className="mb-6 flex items-center gap-3">
+        <span className="flex size-11 items-center justify-center rounded-[0.9rem] bg-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+          <Puzzle className="size-5" aria-hidden="true" />
+        </span>
+        <div>
+          <p className="text-xs font-medium tracking-wide text-white/60">Knowledge Capture</p>
+          <h1 className="text-xl font-semibold tracking-tight">Connect the browser extension</h1>
+        </div>
+      </div>
+
+      {(error || requestError) && (
+        <p role="alert" className="mb-5 rounded-xl border border-red-400/30 bg-red-500/15 p-3 text-sm text-red-100">
+          {error || requestError}
         </p>
-        <h1 className="mb-4 text-2xl font-semibold text-zinc-900 dark:text-white">
-          Connect the browser extension
-        </h1>
+      )}
 
-        {(error || requestError) && (
-          <p role="alert" className="mb-5 rounded-md bg-red-100 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">
-            {error || requestError}
-          </p>
-        )}
-
-        {!request ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            This authorization request is invalid. Close this page and start again from the extension.
-          </p>
-        ) : !userEmail ? (
-          <div>
-            <p className="mb-5 text-zinc-600 dark:text-zinc-400">
-              Sign in to review the extension&apos;s access request.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                href={`/auth/login?next=${encodeURIComponent(next)}`}
-                className="rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
-              >
-                Sign in
-              </Link>
-              <Link
-                href={`/auth/register?next=${encodeURIComponent(next)}`}
-                className="rounded-md border border-zinc-300 px-4 py-2 text-zinc-800 dark:border-zinc-600 dark:text-zinc-200"
-              >
-                Create account
-              </Link>
-            </div>
+      {!request ? (
+        <p className="text-sm text-white/70">
+          This authorization request is invalid. Close this page and start again from the extension.
+        </p>
+      ) : !userEmail ? (
+        <div>
+          <p className="mb-5 text-sm text-white/70">Sign in to review the extension&apos;s access request.</p>
+          <div className="flex flex-wrap gap-3">
+            <Link href={`/auth/login?next=${encodeURIComponent(next)}`} className={primaryButton}>
+              Sign in
+            </Link>
+            <Link href={`/auth/register?next=${encodeURIComponent(next)}`} className={glassButton}>
+              Create account
+            </Link>
           </div>
-        ) : (
-          <>
-            <p className="mb-5 text-zinc-600 dark:text-zinc-400">
-              <strong className="text-zinc-900 dark:text-white">Knowledge Capture Extension</strong> wants permission to use your account.
-            </p>
-            <ul className="mb-5 list-disc space-y-2 pl-5 text-sm text-zinc-700 dark:text-zinc-300">
-              {request.scope.split(/\s+/).includes("capture:read") && <li>Access your capture account and session.</li>}
-              {request.scope.split(/\s+/).includes("capture:write") && <li>Save captures to your Knowledge Capture workspace.</li>}
-            </ul>
-            <p className="mb-6 text-sm text-zinc-500 dark:text-zinc-400">
-              Signed in as {userEmail}. This extension connection has its own session; signing out of the website will not disconnect it.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void submitDecision("approve")}
-                className="rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50"
-              >
-                {submitting ? "Connecting..." : "Allow access"}
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void submitDecision("deny")}
-                className="rounded-md border border-zinc-300 px-4 py-2 text-zinc-800 disabled:opacity-50 dark:border-zinc-600 dark:text-zinc-200"
-              >
-                Deny
-              </button>
-            </div>
-          </>
-        )}
-      </section>
-    </main>
+        </div>
+      ) : (
+        <>
+          <p className="mb-4 text-sm text-white/70">
+            <strong className="font-semibold text-white">Knowledge Capture Extension</strong> wants permission to use
+            your account.
+          </p>
+          <ul className="mb-5 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.06]">
+            {requestedScopes.has("capture:read") && (
+              <li className="flex items-center gap-3 px-4 py-3 text-sm">
+                <BookOpen className="size-4 shrink-0 text-white/70" aria-hidden="true" />
+                Access your capture account and session.
+              </li>
+            )}
+            {requestedScopes.has("capture:write") && (
+              <li className="flex items-center gap-3 px-4 py-3 text-sm">
+                <PenLine className="size-4 shrink-0 text-white/70" aria-hidden="true" />
+                Save captures to your Knowledge Capture workspace.
+              </li>
+            )}
+          </ul>
+          <p className="mb-6 text-xs leading-relaxed text-white/55">
+            Signed in as <span className="text-white/80">{userEmail}</span>. This extension connection has its own
+            session; signing out of the website will not disconnect it.
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" disabled={submitting} onClick={() => void submitDecision("deny")} className={glassButton}>
+              Deny
+            </button>
+            <button type="button" disabled={submitting} onClick={() => void submitDecision("approve")} className={primaryButton}>
+              {submitting ? "Connecting..." : "Allow access"}
+            </button>
+          </div>
+        </>
+      )}
+    </AuthorizationShell>
   );
 }
 
+// Pill-shaped actions like iOS sheets: a solid white primary and a frosted secondary.
+const buttonBase =
+  "inline-flex h-11 items-center justify-center rounded-full px-5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:pointer-events-none disabled:opacity-50";
+const primaryButton = `${buttonBase} bg-white text-zinc-900 hover:bg-white/90`;
+const glassButton = `${buttonBase} border border-white/20 bg-white/10 text-white hover:bg-white/20`;
+
 function AuthorizationStatus({ text }: { text: string }) {
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-12" role="status" aria-live="polite">
-      <p className="text-zinc-600 dark:text-zinc-400">{text}</p>
-    </main>
+    <AuthorizationShell className="text-center" >
+      <p role="status" aria-live="polite" className="text-sm text-white/70">
+        {text}
+      </p>
+    </AuthorizationShell>
   );
 }

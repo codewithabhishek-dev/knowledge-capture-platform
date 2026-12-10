@@ -56,6 +56,7 @@ services:
         # Must be reachable from the browser, so it is the host-published port,
         # not the Compose-internal address http://api:8000.
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+        NEXT_PUBLIC_EXTENSION_ID: ${NEXT_PUBLIC_EXTENSION_ID:-}
     ports:
       - "3000:3000"
     networks:

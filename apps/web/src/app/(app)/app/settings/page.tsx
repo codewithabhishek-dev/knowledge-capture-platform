@@ -6,7 +6,7 @@ import { SettingsContent } from "@/features/settings/settings-content";
 export default function Page() {
   return (
     <PageContainer>
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings" description="Manage your account and application preferences." />
       {/* SettingsContent reads the URL search params, which needs a Suspense boundary. */}
       <Suspense fallback={null}>
         <SettingsContent />

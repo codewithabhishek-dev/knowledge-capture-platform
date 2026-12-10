@@ -259,6 +259,65 @@ async def test_parallel_exchange_requests_return_only_one_token_pair() -> None:
 
 
 @pytest.mark.asyncio
+async def test_website_logout_revokes_extension_sessions_and_pending_authorizations() -> None:
+    now = datetime.now(UTC)
+    extension_session = ExtensionSession(
+        id=uuid4(),
+        user_id=USER_ID,
+        client_id=CLIENT_ID,
+        scope="capture:read capture:write",
+        expires_at=now + timedelta(days=1),
+    )
+    authorization = ExtensionAuthorizationCode(
+        user_id=USER_ID,
+        code_hash=hash_token("K" * 43),
+        client_id=CLIENT_ID,
+        redirect_uri=REDIRECT_URI,
+        code_challenge=extension_auth._pkce_challenge(VERIFIER),
+        code_challenge_method="S256",
+        scope="capture:read capture:write",
+        created_at=now,
+        expires_at=now + timedelta(minutes=2),
+    )
+
+    class Rows:
+        def __init__(self, rows: list[Any]) -> None:
+            self.rows = rows
+
+        def all(self) -> list[Any]:
+            return self.rows
+
+    class RevokeSession:
+        def __init__(self) -> None:
+            self.results = [Rows([extension_session]), Rows([authorization])]
+
+        def begin(self) -> RevokeSession:
+            return self
+
+        async def __aenter__(self) -> RevokeSession:
+            return self
+
+        async def __aexit__(self, *args: object) -> bool:
+            return False
+
+        async def scalars(self, _statement: Any) -> Rows:
+            return self.results.pop(0)
+
+    (
+        revoked_sessions,
+        cancelled_authorizations,
+    ) = await extension_auth.revoke_user_extension_sessions(
+        RevokeSession(),  # type: ignore[arg-type]
+        AuthenticatedUser(id=str(USER_ID), email=None),
+    )
+
+    assert (revoked_sessions, cancelled_authorizations) == (1, 1)
+    assert extension_session.revoked_at is not None
+    assert extension_session.revoked_reason == "website_logout"
+    assert authorization.consumed_at is not None
+
+
+@pytest.mark.asyncio
 async def test_incorrect_pkce_verifier_does_not_consume_code() -> None:
     now = datetime.now(UTC)
     code = ExtensionAuthorizationCode(
@@ -406,3 +465,17 @@ async def test_logout_revokes_associated_session() -> None:
     assert await extension_auth.revoke_extension_session(db, "R" * 43, CLIENT_ID)
     assert extension_session.revoked_at is not None
     assert extension_session.revoked_reason == "user_logout"
+
+
+@pytest.mark.parametrize(("found", "expected"), [(uuid4(), True), (None, False)])
+async def test_connection_state_reflects_an_active_session(found: Any, expected: bool) -> None:
+    db = FakeAsyncSession(found)
+    user = AuthenticatedUser(id=str(USER_ID), email="user@example.com")
+
+    assert await extension_auth.has_active_extension_session(db, user) is expected  # type: ignore[arg-type]
+
+    # Only unrevoked, unexpired sessions of this user may count.
+    query = str(db.statements[0])
+    assert "revoked_at IS NULL" in query
+    assert "expires_at >" in query
+    assert "user_id =" in query

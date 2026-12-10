@@ -58,3 +58,8 @@ type Manifest = { host_permissions?: string[] } & Record<string, unknown>;
 export function withApiHostPermission(manifest: Manifest, apiUrl: string): Manifest {
   return { ...manifest, host_permissions: [`${new URL(apiUrl).origin}/*`] };
 }
+
+/** Only the configured website may message the extension (to start the connect flow). */
+export function withWebAppConnectable(manifest: Manifest, webAppUrl: string): Manifest {
+  return { ...manifest, externally_connectable: { matches: [`${new URL(webAppUrl).origin}/*`] } };
+}

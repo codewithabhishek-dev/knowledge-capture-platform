@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import httpx
 import pytest
 from fastapi import HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials
@@ -74,14 +75,43 @@ def test_expired_token_returns_unauthorized(supabase_client: Mock) -> None:
     assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
 
 
-def test_supabase_outage_returns_service_unavailable(supabase_client: Mock) -> None:
+def test_supabase_outage_returns_service_unavailable(supabase_client: Mock, caplog) -> None:
     supabase_client.auth.get_user.side_effect = AuthRetryableError("Temporary outage", 503)
-    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="valid-token")
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="sensitive-token")
 
     with pytest.raises(HTTPException) as exc_info:
         get_current_user(credentials, supabase_client)
 
     assert exc_info.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+    assert "status=503" in caplog.text
+    assert "sensitive-token" not in caplog.text
+
+
+def test_supabase_server_error_logs_status_without_token(supabase_client: Mock, caplog) -> None:
+    supabase_client.auth.get_user.side_effect = AuthApiError("Upstream failure", 502, None)
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="sensitive-token")
+
+    with pytest.raises(HTTPException) as exc_info:
+        get_current_user(credentials, supabase_client)
+
+    assert exc_info.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+    assert "status=502" in caplog.text
+    assert "sensitive-token" not in caplog.text
+
+
+def test_supabase_transport_error_logs_type_without_details(supabase_client: Mock, caplog) -> None:
+    supabase_client.auth.get_user.side_effect = httpx.ConnectError(
+        "request included sensitive data"
+    )
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="sensitive-token")
+
+    with pytest.raises(HTTPException) as exc_info:
+        get_current_user(credentials, supabase_client)
+
+    assert exc_info.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+    assert "ConnectError" in caplog.text
+    assert "sensitive-token" not in caplog.text
+    assert "request included sensitive data" not in caplog.text
 
 
 def test_missing_token_returns_unauthorized() -> None:

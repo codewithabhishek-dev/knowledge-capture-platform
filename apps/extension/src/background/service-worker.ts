@@ -2,6 +2,7 @@ import {
   connectExtensionAccount,
   disconnectExtensionAccount,
   getExtensionSession,
+  webAppOrigin,
 } from "./auth";
 import { ExtensionApiError } from "./api";
 import { createCapture, loadOrganization, replaceCaptureTags } from "./capture-api";
@@ -54,11 +55,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === "AUTH_CONNECT") {
-    void runTrustedAction(async () => {
-      await connectExtensionAccount();
-      const session = await getExtensionSession();
-      return { connected: session !== null, user_id: session?.user_id };
-    }).then(sendResponse);
+    void runTrustedAction(connectAndReport).then(sendResponse);
     return true;
   }
 
@@ -90,6 +87,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   return false;
 });
+
+// The website's "Connect Extension" button. It may only start the same connect flow the popup
+// starts (the user still approves on the consent page); nothing else, and no token, is exposed.
+chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+  if (sender.origin !== webAppOrigin() || message?.type !== "AUTH_CONNECT") return false;
+  void runTrustedAction(async () => ({
+    connected: (await connectAndReport({ openConnectedPage: false })).connected,
+  })).then(
+    sendResponse,
+  );
+  return true;
+});
+
+async function connectAndReport(options?: { openConnectedPage: boolean }) {
+  await connectExtensionAccount(options);
+  const session = await getExtensionSession();
+  return { connected: session !== null, user_id: session?.user_id };
+}
 
 async function runTrustedAction<T>(
   action: () => Promise<T>,

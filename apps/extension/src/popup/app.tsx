@@ -10,6 +10,10 @@ import { worker } from "./worker";
 type Auth = "checking" | "connected" | "disconnected" | "unreachable";
 
 const THEME_ICONS = { system: MonitorIcon, light: SunIcon, dark: MoonIcon } as const;
+const WORKSPACE_URL = new URL(
+  "/app",
+  import.meta.env.VITE_WEB_APP_URL ?? "http://localhost:3000",
+).toString();
 
 // The right-click menu opens this page with ?capture=<id>; the toolbar popup has no parameter.
 const pendingId = new URLSearchParams(window.location.search).get("capture") ?? undefined;
@@ -96,6 +100,9 @@ export function App() {
       {auth === "connected" && (
         <>
           <p className="status"><span className="status-dot" aria-hidden="true" /> Connected</p>
+          <a className="button button-outline" href={WORKSPACE_URL} target="_blank" rel="noreferrer">
+            Open your workspace
+          </a>
           <CaptureScreen pendingId={pendingId} onSignedOut={() => { setError("Your session ended. Connect again to keep capturing."); setAuth("disconnected"); }} />
         </>
       )}

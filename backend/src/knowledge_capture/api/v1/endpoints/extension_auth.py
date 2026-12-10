@@ -12,11 +12,13 @@ from knowledge_capture.db.session import get_db
 from knowledge_capture.schemas.extension_auth import (
     ExtensionAuthorizeRequest,
     ExtensionAuthorizeResponse,
+    ExtensionConnectionResponse,
     ExtensionDenyRequest,
     ExtensionLogoutRequest,
     ExtensionLogoutResponse,
     ExtensionRefreshRequest,
     ExtensionSessionResponse,
+    ExtensionSessionsRevokeResponse,
     ExtensionTokenRequest,
     ExtensionTokenResponse,
 )
@@ -24,7 +26,9 @@ from knowledge_capture.services.extension_auth import (
     create_authorization,
     deny_authorization,
     exchange_authorization_code,
+    has_active_extension_session,
     revoke_extension_session,
+    revoke_user_extension_sessions,
     rotate_refresh_token,
 )
 
@@ -99,6 +103,34 @@ async def logout_extension(
 ) -> ExtensionLogoutResponse:
     revoked = await revoke_extension_session(db, request.refresh_token, request.client_id)
     return ExtensionLogoutResponse(revoked=revoked)
+
+
+@router.post(
+    "/sessions/revoke",
+    response_model=ExtensionSessionsRevokeResponse,
+    dependencies=[Depends(authorize_by_address), Depends(authorize_by_user)],
+)
+async def revoke_user_extension_sessions_endpoint(
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ExtensionSessionsRevokeResponse:
+    sessions, authorizations = await revoke_user_extension_sessions(db, user)
+    return ExtensionSessionsRevokeResponse(
+        revoked_sessions=sessions,
+        cancelled_authorizations=authorizations,
+    )
+
+
+@router.get(
+    "/connection",
+    response_model=ExtensionConnectionResponse,
+    dependencies=[Depends(authorize_by_address)],
+)
+async def get_extension_connection(
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ExtensionConnectionResponse:
+    return ExtensionConnectionResponse(connected=await has_active_extension_session(db, user))
 
 
 @router.get("/session", response_model=ExtensionSessionResponse)

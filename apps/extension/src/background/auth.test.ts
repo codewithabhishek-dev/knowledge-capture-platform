@@ -108,6 +108,15 @@ describe("extension token lifecycle", () => {
     expect(url).not.toMatch(/code|token|state/i);
   });
 
+  it("opens no page when the website itself started the connection", async () => {
+    const create = vi.fn().mockResolvedValue({});
+    vi.stubGlobal("chrome", { ...(globalThis as { chrome: object }).chrome, tabs: { create } });
+    vi.mocked(fetch).mockResolvedValue(response(tokenResponse));
+    await connectExtensionAccount({ openConnectedPage: false });
+    expect(localStorage.extensionAuthTokens).toBeDefined();
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("stays connected when the success page cannot be opened", async () => {
     const create = vi.fn().mockRejectedValue(new Error("no window"));
     vi.stubGlobal("chrome", { ...(globalThis as { chrome: object }).chrome, tabs: { create } });
@@ -204,12 +213,15 @@ describe("extension token lifecycle", () => {
   it("revokes the session and clears extension tokens on disconnect", async () => {
     setTokens();
     vi.mocked(fetch).mockResolvedValueOnce(response({ revoked: true }));
+    const createTab = vi.fn().mockResolvedValue({});
+    vi.stubGlobal("chrome", { ...(globalThis as { chrome: object }).chrome, tabs: { create: createTab } });
 
     await disconnectExtensionAccount();
 
     expect(vi.mocked(fetch).mock.calls[0][0]).toContain("/extension/logout");
     expect(vi.mocked(fetch).mock.calls[0][1]?.body).toContain("old-refresh-token");
     expect(localStorage.extensionAuthTokens).toBeUndefined();
+    expect(new URL(String(createTab.mock.calls[0][0].url)).searchParams.get("disconnected")).toBe("1");
   });
 
   describe("rate limiting (429)", () => {
