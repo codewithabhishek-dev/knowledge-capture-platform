@@ -263,7 +263,7 @@ Unknown query parameters (for example `user_id`) are rejected with `422`.
 | --- | --- |
 | `q` | Full-text search over `title` (weighted higher) and `content`, up to 200 characters. Blank or whitespace-only `q` is the same as no search. NUL characters are `422` |
 | `workspace_id` | UUID of one of the user's workspaces (`404` otherwise) |
-| `tag_ids` | Repeat the parameter: `tag_ids=<uuid>&tag_ids=<uuid>`. At most 10. Every id must be one of the user's tags (`404` if any is unknown or foreign, with the same body as a missing tag) |
+| `tag_ids` | Repeat the parameter: `tag_ids=<uuid>&tag_ids=<uuid>`. At most 10 different ids (a repeated id counts once and is applied once). Every id must be one of the user's tags (`404` if any is unknown or foreign, with the same body as a missing tag) |
 | `capture_type` | `page`, `selection` or `note` |
 | `content_format` | `text`, `markdown` or `html` |
 | `created_from`, `created_to` | Timezone-aware timestamps, both ends inclusive. Encode a `+` offset as `%2B` or use `Z`. `*_from` after `*_to` is `422` |

@@ -25,8 +25,7 @@ apps/
   web/                 Next.js application; routes are under src/app/
   extension/           Chrome extension source and Vite build
 backend/               Python src-layout FastAPI project and Alembic
-packages/shared/       Shared TypeScript types and API client
-supabase/              Supabase CLI configuration and future migrations
+packages/shared/       Shared TypeScript types, design tokens and helpers (source-only package)
 e2e/                   Playwright configuration and browser tests
 infra/                 Legacy backend-only Compose file (superseded by root Compose files)
 docs/                  Architecture and API/auth notes
@@ -254,9 +253,11 @@ Playwright needs its Chromium browser installed once with
 
 ## Current limitations
 
-Captures can be created, read, edited and deleted from the web application, but
-not yet from the browser extension: its content script is built but not
-injected, and there is no extension-authenticated capture endpoint. Configure the unpacked extension ID and callback in
-`EXTENSION_CLIENTS` before connecting an account. See
+Captures can be created, read, edited and deleted from the web application. The
+browser extension saves the selected text of the active tab (popup, or right-click
+"Save to Knowledge Capture") into the same library; it can read captures, workspaces
+and tags and create captures, while other changes stay website-only. Configure the
+unpacked extension ID and callback in `EXTENSION_CLIENTS` before connecting an
+account. See
 [docs/api-contract.md](docs/api-contract.md) and
 [docs/auth-flow.md](docs/auth-flow.md).

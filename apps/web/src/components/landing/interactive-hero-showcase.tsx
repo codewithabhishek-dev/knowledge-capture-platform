@@ -188,7 +188,7 @@ export function InteractiveHeroShowcase({ interactive = true }: InteractiveHeroS
           className="absolute left-1/2 top-0 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-[#141519]/90 px-3 py-1 text-[11px] text-muted-foreground shadow-[inset_0_1px_0_0_rgba(255,255,255,0.07)] backdrop-blur transition-colors hover:text-foreground"
         >
           <span className="size-1.5 rounded-full bg-[#7877c6]" aria-hidden="true" />
-          Interactive Demo
+          Interactive preview · sample data
           <span className="hidden items-center gap-1 sm:flex">
             · Click items or press
             <kbd className="flex items-center font-sans text-foreground">

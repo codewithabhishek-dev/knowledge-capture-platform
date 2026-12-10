@@ -29,6 +29,10 @@ SourceTitle = Annotated[str, Field(max_length=500)]
 # Same bound as the source URL; the column has a matching http(s) CHECK constraint.
 FaviconUrl = Annotated[str, Field(min_length=1, max_length=2048)]
 
+# source_domain is String(255), the maximum length of a DNS name. A longer host is rejected
+# instead of being cut, so a stored domain is never a truncated (wrong) host.
+MAX_SOURCE_HOST_LENGTH = 255
+
 # Only notes may omit the source: pages and selections are always taken from a URL.
 CAPTURE_TYPES_REQUIRING_SOURCE_URL: frozenset[str] = frozenset({"page", "selection"})
 
@@ -50,6 +54,8 @@ def _validate_http_url(url: str | None, info: ValidationInfo) -> str | None:
         raise ValueError(f"{field} is not a valid URL") from exc
     if parts.scheme not in {"http", "https"} or not parts.hostname:
         raise ValueError(f"{field} must be an absolute http or https URL")
+    if len(parts.hostname) > MAX_SOURCE_HOST_LENGTH:
+        raise ValueError(f"{field} has a host longer than {MAX_SOURCE_HOST_LENGTH} characters")
     return url
 
 
@@ -140,8 +146,8 @@ class CaptureResponse(BaseModel):
 
 CaptureSort = Literal["created_desc", "created_asc", "updated_desc", "relevance"]
 
-# A tag filter is an AND over the ids, so each one adds a join condition; 10 is far more
-# than a useful filter needs and bounds the query.
+# A tag filter is an AND over the ids, so each distinct one adds a join condition; 10 is far
+# more than a useful filter needs and bounds the query. Repeated ids count once.
 MAX_TAG_FILTERS = 10
 # Search text bounds the work done parsing the query; titles are at most 500 characters.
 SearchText = Annotated[str, Field(max_length=200, pattern=r"^[^\x00]*$")]
@@ -162,7 +168,7 @@ class CaptureListQuery(BaseModel):
     # Full-text search over title and content. Blank text means "no search".
     q: SearchText | None = None
     workspace_id: UUID | None = None
-    tag_ids: Annotated[list[UUID], Field(max_length=MAX_TAG_FILTERS)] = Field(default_factory=list)
+    tag_ids: list[UUID] = Field(default_factory=list)
     capture_type: CaptureType | None = None
     content_format: ContentFormat | None = None
     created_from: AwareDatetime | None = None
@@ -170,6 +176,14 @@ class CaptureListQuery(BaseModel):
     updated_from: AwareDatetime | None = None
     updated_to: AwareDatetime | None = None
     sort: CaptureSort = "created_desc"
+
+    @field_validator("tag_ids")
+    @classmethod
+    def unique_tag_ids_within_limit(cls, tag_ids: list[UUID]) -> list[UUID]:
+        unique_ids = list(dict.fromkeys(tag_ids))  # drops repeats, keeps the given order
+        if len(unique_ids) > MAX_TAG_FILTERS:
+            raise ValueError(f"at most {MAX_TAG_FILTERS} different tags can be filtered at once")
+        return unique_ids
 
     @field_validator("q")
     @classmethod
