@@ -3,8 +3,6 @@ import { PageContainer } from "@/components/shared/page-container";
 import { PageHeader } from "@/components/shared/page-header";
 import { SettingsContent } from "@/features/settings/settings-content";
 
-export const instant = false;
-
 export default function Page() {
   return (
     <PageContainer>

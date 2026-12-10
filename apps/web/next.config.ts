@@ -5,11 +5,15 @@ import { PHASE_PRODUCTION_BUILD } from "next/constants";
 // Public Supabase settings read by src/lib/supabase/client.ts. NEXT_PUBLIC_* values are
 // inlined into the browser bundle at build time, so a production build without them
 // would ship a bundle that fails in the browser. Not secrets: never list private keys here.
-const REQUIRED_PUBLIC_BUILD_ENV = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"];
+const REQUIRED_PUBLIC_BUILD_ENV = [
+  "NEXT_PUBLIC_SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  "NEXT_PUBLIC_API_URL",
+];
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  cacheComponents: false,
+  partialPrefetching: false,
   transpilePackages: ["@knowledge-capture/shared"],
   // Docker: emit a self-contained server (.next/standalone) so the runtime image
   // needs no package manager or full node_modules.
@@ -32,8 +36,8 @@ function assertPublicBuildEnv(): void {
   if (missing.length > 0) {
     throw new Error(
       `Missing required build-time environment variables: ${missing.join(", ")}. ` +
-        "Set them in apps/web/.env for local Next.js builds, or in the repository-root " +
-        ".env (or shell environment) for Docker Compose builds.",
+        "Set them in apps/web/.env for local Next.js builds, or in the build environment " +
+        "used for your deployment.",
     );
   }
 }
