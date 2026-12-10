@@ -330,8 +330,8 @@ def _source_columns(source_url: str | None) -> dict[str, str | None]:
     return {
         "source_url": source_url,
         "source_url_normalized": f"{parts.scheme.lower()}://{host}{port}{parts.path}{query}",
-        # source_domain is String(255), the maximum length of a DNS name.
-        "source_domain": host[:255],
+        # The schema rejects hosts over the 255-character column, so nothing is cut here.
+        "source_domain": host,
     }
 
 

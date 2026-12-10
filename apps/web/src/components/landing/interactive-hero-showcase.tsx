@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import {
   AnimatePresence,
   MotionConfig,
@@ -28,6 +36,9 @@ import {
 
 // Max parallax offset in degrees, per the interaction spec.
 const PARALLAX_DEG = 2;
+const subscribeToHydration = () => () => {};
+const getHydrationSnapshot = () => true;
+const getServerHydrationSnapshot = () => false;
 
 type InteractiveHeroShowcaseProps = {
   /** False when the showcase is only decoration (e.g. a page background): no global shortcuts. */
@@ -39,6 +50,11 @@ export function InteractiveHeroShowcase({ interactive = true }: InteractiveHeroS
   const [view, setView] = useState<ShowcaseView>("captures");
   const [filters, setFilters] = useState<CaptureFilters>(NO_FILTERS);
   const [selectedId, setSelectedId] = useState(PREVIEW_CAPTURES[0].id);
+  const hydrated = useSyncExternalStore(
+    subscribeToHydration,
+    getHydrationSnapshot,
+    getServerHydrationSnapshot,
+  );
   const [workspacesOpen, setWorkspacesOpen] = useState(true);
   const [tagsOpen, setTagsOpen] = useState(true);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -188,7 +204,7 @@ export function InteractiveHeroShowcase({ interactive = true }: InteractiveHeroS
           className="absolute left-1/2 top-0 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-[#141519]/90 px-3 py-1 text-[11px] text-muted-foreground shadow-[inset_0_1px_0_0_rgba(255,255,255,0.07)] backdrop-blur transition-colors hover:text-foreground"
         >
           <span className="size-1.5 rounded-full bg-[#7877c6]" aria-hidden="true" />
-          Interactive Demo
+          Interactive preview · sample data
           <span className="hidden items-center gap-1 sm:flex">
             · Click items or press
             <kbd className="flex items-center font-sans text-foreground">
@@ -217,6 +233,7 @@ export function InteractiveHeroShowcase({ interactive = true }: InteractiveHeroS
               role="group"
               aria-label="Interactive preview of the capture library. Use the up and down arrow keys to move between captures, or press Command K to search."
               tabIndex={0}
+              data-hydrated={hydrated ? "true" : undefined}
               onKeyDown={handleKeyDown}
               className={cn(
                 "pointer-events-auto relative flex h-[500px] overflow-clip rounded-md border border-white/[0.08] bg-[#141519] text-left text-[13px] text-foreground outline-none md:h-[540px]",

@@ -48,13 +48,15 @@ bundled database container.
 
 ## Shared package
 
-`packages/shared` contains TypeScript contracts and a small API client shared
-by JavaScript applications. The Python backend remains an independent uv
+`packages/shared` contains TypeScript contracts, design tokens and helpers shared
+by JavaScript applications. Its `ApiClient` is unused and deprecated; the web app
+calls the backend through `apps/web/src/lib/api-request.ts`. The Python backend remains an independent uv
 project and does not depend on pnpm.
 
 ## Local infrastructure
 
-`infra/docker-compose.yml` runs the backend in development or production mode.
-It intentionally does not start PostgreSQL; point `DATABASE_URL` at the
-appropriate Supabase instance. Supabase CLI configuration is separate from
-Docker Compose.
+The root `docker-compose.yml` runs the `web` and `api` services (production-like);
+`docker-compose.dev.yml` is an override for development (reload, source mounts).
+`infra/docker-compose.yml` is a legacy backend-only file superseded by them.
+The stack intentionally does not start PostgreSQL; point `DATABASE_URL` at the
+appropriate Supabase instance.

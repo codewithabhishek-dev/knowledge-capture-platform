@@ -1,10 +1,27 @@
 """Backend test configuration."""
 
-import pytest
-from httpx import ASGITransport, AsyncClient
+import os
 
-from knowledge_capture.core.rate_limit import reset_rate_limits
-from knowledge_capture.main import app
+# `settings` is built once when the application is first imported, so the test values must be
+# in the process environment before that import. Environment variables take priority over
+# backend/.env, which keeps real credentials out of the test run.
+TEST_ENVIRONMENT = {
+    "DATABASE_URL": "postgresql+psycopg://postgres:postgres@localhost:5432/knowledge_capture_test",
+    "SECRET_KEY": "test-secret-key",
+    "RELOAD": "false",
+    "SUPABASE_URL": "",
+    "SUPABASE_PUBLISHABLE_KEY": "",
+    "SUPABASE_SERVICE_ROLE_KEY": "",
+    "EXTENSION_CLIENTS": "{}",
+    "ALLOWED_HOSTS": '["http://localhost:3000", "http://localhost:3001"]',
+}
+os.environ.update(TEST_ENVIRONMENT)
+
+import pytest  # noqa: E402 - must follow the environment setup above
+from httpx import ASGITransport, AsyncClient  # noqa: E402
+
+from knowledge_capture.core.rate_limit import reset_rate_limits  # noqa: E402
+from knowledge_capture.main import app  # noqa: E402
 
 
 @pytest.fixture
@@ -15,12 +32,9 @@ async def async_client() -> AsyncClient:
 
 @pytest.fixture(autouse=True)
 def setup_test_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(
-        "DATABASE_URL",
-        "postgresql+psycopg://postgres:postgres@localhost:5432/knowledge_capture_test",
-    )
-    monkeypatch.setenv("SECRET_KEY", "test-secret-key")
-    monkeypatch.setenv("RELOAD", "false")
+    # Kept for code that reads os.environ directly; `settings` itself is patched per test.
+    for name, value in TEST_ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
 
 
 @pytest.fixture(autouse=True)

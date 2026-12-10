@@ -22,7 +22,7 @@ test-e2e:
 	corepack pnpm test:e2e
 
 frontend-dev:
-	cd web && corepack pnpm dev
+	cd apps/web && corepack pnpm dev
 
 backend-dev:
 	cd backend && uv run uvicorn knowledge_capture.main:app --reload
@@ -53,4 +53,4 @@ backend-test:
 	cd backend && uv run pytest
 
 docker-dev:
-	docker compose -f infra/docker-compose.yml up --build backend
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build

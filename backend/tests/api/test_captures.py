@@ -196,3 +196,67 @@ def test_favicon_is_optional_and_accepts_plain_http_urls(favicon: str | None) ->
 
     body = valid_body() if favicon is None else valid_body(source_favicon_url=favicon)
     assert CaptureCreateRequest.model_validate(body).source_favicon_url == favicon
+
+
+def test_source_host_at_the_column_limit_is_accepted_and_stored_whole() -> None:
+    from knowledge_capture.schemas.capture import MAX_SOURCE_HOST_LENGTH, CaptureCreateRequest
+    from knowledge_capture.services.captures import _source_columns
+
+    host = "A" * (MAX_SOURCE_HOST_LENGTH - len(".com")) + ".com"
+    url = f"https://{host}/page"
+
+    assert CaptureCreateRequest.model_validate(valid_body(source_url=url)).source_url == url
+    columns = _source_columns(url)
+    assert columns["source_domain"] == host.lower()  # normalized, not cut
+    assert columns["source_url_normalized"] == f"https://{host.lower()}/page"
+
+
+def test_source_host_over_the_column_limit_is_rejected_not_truncated() -> None:
+    from pydantic import ValidationError
+
+    from knowledge_capture.schemas.capture import MAX_SOURCE_HOST_LENGTH, CaptureCreateRequest
+
+    url = f"https://{'a' * MAX_SOURCE_HOST_LENGTH}.com/page"
+
+    with pytest.raises(ValidationError, match="host longer than"):
+        CaptureCreateRequest.model_validate(valid_body(source_url=url))
+
+
+def test_repeated_tag_ids_count_once_against_the_filter_limit() -> None:
+    from knowledge_capture.schemas.capture import MAX_TAG_FILTERS, CaptureListQuery
+
+    tag_id = uuid4()
+    query = CaptureListQuery.model_validate({"tag_ids": [tag_id] * (MAX_TAG_FILTERS + 5)})
+
+    assert query.tag_ids == [tag_id]
+
+
+def test_tag_filter_limit_applies_to_distinct_ids() -> None:
+    from pydantic import ValidationError
+
+    from knowledge_capture.schemas.capture import MAX_TAG_FILTERS, CaptureListQuery
+
+    ids = [uuid4() for _ in range(MAX_TAG_FILTERS)]
+    assert CaptureListQuery.model_validate({"tag_ids": ids + ids}).tag_ids == ids
+
+    with pytest.raises(ValidationError, match="different tags"):
+        CaptureListQuery.model_validate({"tag_ids": [*ids, uuid4()]})
+
+
+async def test_list_accepts_the_same_tag_id_repeated(
+    async_client: AsyncClient, signed_in: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Reaches the service with a de-duplicated filter; the service itself is stubbed.
+    seen: list[list[object]] = []
+
+    async def fake_list(db: object, user_id: object, query: object) -> list[object]:
+        seen.append(query.tag_ids)  # type: ignore[attr-defined]
+        return []
+
+    monkeypatch.setattr("knowledge_capture.services.captures.list_captures", fake_list)
+    tag_id = uuid4()
+
+    response = await async_client.get("/api/v1/captures?" + "&".join([f"tag_ids={tag_id}"] * 12))
+
+    assert response.status_code == 200
+    assert seen == [[tag_id]]

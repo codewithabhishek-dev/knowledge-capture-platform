@@ -163,6 +163,7 @@ export function CaptureForm({
                 id="capture-workspace"
                 className="w-full"
                 aria-invalid={errors.workspaceId ? true : undefined}
+                aria-describedby={errors.workspaceId ? "capture-workspace-error" : undefined}
               >
                 <SelectValue placeholder="Choose a workspace" />
               </SelectTrigger>
