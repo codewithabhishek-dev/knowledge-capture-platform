@@ -214,7 +214,7 @@ export function AuthForm({ mode, disabled = false, onSubmit, onForgotPassword }:
                 disabled={busy}
                 className="rounded-md text-brand underline-offset-4 hover:underline disabled:opacity-50"
               >
-                Forgot password?
+                Forgot password
               </button>
             )}
           </div>

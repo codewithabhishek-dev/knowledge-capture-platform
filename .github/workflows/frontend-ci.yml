@@ -45,11 +45,13 @@ jobs:
         run: |
           pnpm --filter @knowledge-capture/web typecheck
           pnpm --filter @knowledge-capture/shared typecheck
+          pnpm --filter @knowledge-capture/extension typecheck
 
       - name: Run Vitest unit and component tests
         run: |
           pnpm --filter @knowledge-capture/web test
           pnpm --filter @knowledge-capture/shared test
+          pnpm --filter @knowledge-capture/extension test
 
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
@@ -72,3 +74,11 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-not-a-credential
           NEXT_PUBLIC_API_URL: http://127.0.0.1:8000/api/v1
+
+      # The extension has no ESLint setup yet, so typecheck and tests above are its checks.
+      # A production build requires https URLs; these are placeholders, not credentials.
+      - name: Build Chrome extension
+        run: pnpm --filter @knowledge-capture/extension build
+        env:
+          VITE_API_URL: https://api.example.com/api/v1
+          VITE_WEB_APP_URL: https://app.example.com

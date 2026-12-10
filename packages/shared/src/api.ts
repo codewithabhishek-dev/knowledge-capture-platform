@@ -1,5 +1,10 @@
 import type { ApiResponse } from "./types";
 
+/**
+ * @deprecated Unused. It turns every failure into `{ success: false }` and hard-codes a base
+ * URL; the web app uses `apps/web/src/lib/api-request.ts` instead. Kept only until a separate
+ * task removes it.
+ */
 export class ApiClient {
   private baseUrl: string;
   private token: string | null = null;

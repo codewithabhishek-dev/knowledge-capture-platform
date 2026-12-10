@@ -2,16 +2,7 @@
 
 import { toast } from "sonner";
 import type { Workspace } from "@knowledge-capture/shared";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import { useDeleteWorkspace } from "@/features/workspaces/use-workspaces";
 
 interface DeleteWorkspaceDialogProps {
@@ -40,29 +31,21 @@ export function DeleteWorkspaceDialog({ workspace, open, onOpenChange, onDeleted
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete this workspace?</AlertDialogTitle>
-          <AlertDialogDescription>
-            <span className="font-medium text-foreground">{workspace.name}</span> will be deleted. Only empty
-            workspaces can be deleted: move or delete its captures first.
-            {workspace.is_default && " Another workspace becomes your default."}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {deleteWorkspace.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {deleteWorkspace.error.message}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={deleteWorkspace.isPending}>Cancel</AlertDialogCancel>
-          {/* A plain Button, not AlertDialogAction, so the dialog stays open if the request fails. */}
-          <Button variant="destructive" onClick={confirm} disabled={deleteWorkspace.isPending}>
-            {deleteWorkspace.isPending ? "Deleting..." : "Delete workspace"}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDeleteDialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      title="Delete this workspace?"
+      description={
+        <>
+          <span className="font-medium text-foreground">{workspace.name}</span> will be deleted. Only empty
+          workspaces can be deleted: move or delete its captures first.
+          {workspace.is_default && " Another workspace becomes your default."}
+        </>
+      }
+      confirmLabel="Delete workspace"
+      isPending={deleteWorkspace.isPending}
+      error={deleteWorkspace.error}
+      onConfirm={confirm}
+    />
   );
 }

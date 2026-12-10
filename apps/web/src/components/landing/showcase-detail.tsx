@@ -1,24 +1,26 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, CheckCircle2, Circle, Link2, Send, Star } from "lucide-react";
+import { Check, Globe, Link2, Pencil, StickyNote, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Avatar, PriorityIcon, StatusIcon } from "@/components/landing/showcase-icons";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import {
-  LABELS,
-  MEMBERS,
-  PRIORITY_ORDER,
-  STATUS_LABEL,
-  STATUS_ORDER,
-  cycle,
-  type ChecklistItem,
+  TAGS,
+  WORKSPACES,
+  formatDateTime,
+  sourceDomain,
+  workspaceName,
   type PreviewCapture,
 } from "@/components/landing/hero-preview-data";
 
-type DetailTab = "overview" | "details" | "activity";
+type DetailTab = "content" | "source" | "details";
 const TABS: { key: DetailTab; label: string }[] = [
-  { key: "overview", label: "Overview" },
+  { key: "content", label: "Content" },
+  { key: "source", label: "Source" },
   { key: "details", label: "Details" },
-  { key: "activity", label: "Activity" },
 ];
 
 // Short fades keep tab and item switches feeling instant.
@@ -33,12 +35,16 @@ const FADE_STATES = {
 type ShowcaseDetailProps = {
   capture: PreviewCapture | undefined;
   onUpdate: (id: string, patch: Partial<PreviewCapture>) => void;
+  onDelete: (id: string) => void;
 };
 
-export function ShowcaseDetail({ capture, onUpdate }: ShowcaseDetailProps) {
-  const [tab, setTab] = useState<DetailTab>("overview");
+export function ShowcaseDetail({ capture, onUpdate, onDelete }: ShowcaseDetailProps) {
+  const [tab, setTab] = useState<DetailTab>("content");
   const [copied, setCopied] = useState(false);
-  const [draft, setDraft] = useState("");
+  // Edit and delete state is stored as "for which capture", so switching captures resets it
+  // without an effect.
+  const [editingId, setEditingId] = useState<string>();
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string>();
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
@@ -46,14 +52,18 @@ export function ShowcaseDetail({ capture, onUpdate }: ShowcaseDetailProps) {
   if (!capture) {
     return (
       <section className="grid flex-1 place-items-center bg-[#141519] text-xs text-muted-foreground">
-        Select a capture to see its details.
+        Select a capture to read it.
       </section>
     );
   }
 
-  async function copyLink(source: string) {
+  const editing = editingId === capture.id;
+  const confirmingDelete = confirmDeleteId === capture.id;
+  const sourceUrl = capture.sourceUrl;
+
+  async function copyLink(url: string) {
     try {
-      await navigator.clipboard.writeText(`https://${source}`);
+      await navigator.clipboard.writeText(url);
     } catch {
       // Clipboard access can be blocked; only confirm when the copy really happened.
       return;
@@ -63,238 +73,172 @@ export function ShowcaseDetail({ capture, onUpdate }: ShowcaseDetailProps) {
     copiedTimer.current = setTimeout(() => setCopied(false), 1500);
   }
 
-  function addComment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = draft.trim();
-    if (!text || !capture) return;
-    const entry = { id: `comment-${Date.now()}`, who: "You", kind: "comment", text, when: "Just now" } as const;
-    onUpdate(capture.id, { activity: [entry, ...capture.activity] });
-    setDraft("");
-    setTab("activity");
+  function toggleTag(tagId: string) {
+    if (!capture) return;
+    const tagIds = capture.tagIds.includes(tagId)
+      ? capture.tagIds.filter((id) => id !== tagId)
+      : [...capture.tagIds, tagId];
+    onUpdate(capture.id, { tagIds });
   }
 
   return (
     <section aria-label="Capture details" className="flex min-w-0 flex-1 flex-col bg-[#141519]">
       <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-4 text-xs">
-        <span className="flex min-w-0 items-center gap-1.5 truncate text-muted-foreground">
-          <span className="max-sm:hidden">{capture.workspace}</span>
-          <span className="text-subtle max-sm:hidden">/</span>
-          <span className="font-mono tabular-nums text-foreground">{capture.id}</span>
+        <span className="min-w-0 truncate text-muted-foreground max-sm:hidden">
+          {workspaceName(capture.workspaceId)}
         </span>
-        <span className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={() => copyLink(capture.source)}
-            className="flex items-center gap-1 rounded-md px-1.5 py-1 text-muted-foreground transition-colors hover:bg-[#191b20] hover:text-foreground"
-          >
-            {copied ? <Check size={13} aria-hidden="true" /> : <Link2 size={13} aria-hidden="true" />}
-            <span aria-live="polite" className={cn(!copied && "max-sm:sr-only")}>
-              {copied ? "Copied" : "Copy link"}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onUpdate(capture.id, { starred: !capture.starred })}
-            aria-pressed={capture.starred}
-            aria-label={capture.starred ? "Remove from starred" : "Add to starred"}
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-[#191b20] hover:text-foreground"
-          >
-            <Star
-              size={13}
-              aria-hidden="true"
-              className={cn(capture.starred && "fill-amber-300 text-amber-300")}
-            />
-          </button>
-        </span>
+        {confirmingDelete ? (
+          <span role="alert" className="ml-auto flex shrink-0 items-center gap-1.5">
+            <span className="text-muted-foreground">Delete this capture?</span>
+            <Button size="xs" variant="destructive" onClick={() => onDelete(capture.id)}>
+              Delete
+            </Button>
+            <Button size="xs" variant="ghost" onClick={() => setConfirmDeleteId(undefined)}>
+              Cancel
+            </Button>
+          </span>
+        ) : (
+          <span className="ml-auto flex shrink-0 items-center gap-1">
+            {sourceUrl && (
+              <Button size="xs" variant="ghost" onClick={() => copyLink(sourceUrl)} className="text-muted-foreground">
+                {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
+                <span aria-live="polite" className={cn(!copied && "max-sm:sr-only")}>
+                  {copied ? "Copied" : "Copy link"}
+                </span>
+              </Button>
+            )}
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => setEditingId(capture.id)}
+              disabled={editing}
+              className="text-muted-foreground"
+            >
+              <Pencil aria-hidden="true" />
+              <span className="max-sm:sr-only">Edit</span>
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => setConfirmDeleteId(capture.id)}
+              className="text-muted-foreground hover:text-destructive"
+            >
+              <Trash2 aria-hidden="true" />
+              <span className="max-sm:sr-only">Delete</span>
+            </Button>
+          </span>
+        )}
       </header>
-      <div role="tablist" aria-label="Capture view" className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-white/[0.08] px-2 py-1.5 [scrollbar-width:none] sm:gap-1 sm:px-3">
-        {TABS.map(({ key, label }) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={cn(
-              "relative shrink-0 rounded-md px-1.5 py-0.5 text-[11px] transition-colors sm:px-2",
-              tab === key ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {tab === key && (
-              <motion.span
-                layoutId="hero-tab-pill"
-                className="absolute inset-0 rounded-md border border-white/[0.08] bg-[#1e2028]"
-                transition={{ type: "spring", stiffness: 500, damping: 40 }}
-              />
-            )}
-            <span className="relative">{label}</span>
-          </button>
-        ))}
-      </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4 [scrollbar-width:none]">
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={capture.id} {...FADE_STATES} className="flex flex-col gap-4">
-            <h3 className="text-base font-semibold tracking-[-0.02em]">{capture.title}</h3>
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={tab} role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label} {...FADE_STATES}>
-                {tab === "overview" && <OverviewTab capture={capture} onUpdate={onUpdate} />}
-                {tab === "details" && <DetailsTab capture={capture} />}
-                {tab === "activity" && <ActivityTab capture={capture} />}
-              </motion.div>
-            </AnimatePresence>
+          <motion.div key={`${capture.id}-${editing}`} {...FADE_STATES} className="flex flex-col gap-3">
+            {editing ? (
+              <EditForm
+                capture={capture}
+                onCancel={() => setEditingId(undefined)}
+                onSave={(patch) => {
+                  onUpdate(capture.id, patch);
+                  setEditingId(undefined);
+                }}
+              />
+            ) : (
+              <>
+                <h3 className="text-base font-semibold tracking-[-0.02em]">{capture.title}</h3>
+                <div role="group" aria-label="Tags" className="flex flex-wrap gap-1.5">
+                  {TAGS.map((tag) => {
+                    const on = capture.tagIds.includes(tag.id);
+                    return (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggleTag(tag.id)}
+                        className={cn(
+                          "rounded-md border px-2 py-0.5 text-xs transition-colors",
+                          on
+                            ? "border-white/[0.16] bg-[#1e2028] text-foreground"
+                            : "border-dashed border-white/[0.1] text-subtle hover:text-foreground",
+                        )}
+                      >
+                        #{tag.name}
+                      </button>
+                    );
+                  })}
+                </div>
+                <Tabs value={tab} onValueChange={(value) => setTab(value as DetailTab)}>
+                  <TabsList aria-label="Capture sections" className="h-auto w-fit gap-0.5 bg-transparent p-0">
+                    {TABS.map(({ key, label }) => (
+                      <TabsTrigger
+                        key={key}
+                        value={key}
+                        className="h-auto flex-none px-2 py-0.5 text-[11px] font-normal data-active:bg-transparent data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent"
+                      >
+                        {tab === key && (
+                          <motion.span
+                            layoutId="hero-tab-pill"
+                            className="absolute inset-0 rounded-md border border-white/[0.08] bg-[#1e2028]"
+                            transition={{ type: "spring", stiffness: 500, damping: 40 }}
+                          />
+                        )}
+                        <span className="relative">{label}</span>
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div key={tab} {...FADE_STATES}>
+                      <TabsContent value={tab} className="text-xs">
+                        {tab === "content" && <ContentTab capture={capture} />}
+                        {tab === "source" && <SourceTab capture={capture} />}
+                        {tab === "details" && <DetailsTab capture={capture} />}
+                      </TabsContent>
+                    </motion.div>
+                  </AnimatePresence>
+                </Tabs>
+              </>
+            )}
           </motion.div>
         </AnimatePresence>
       </div>
-      <form onSubmit={addComment} className="shrink-0 border-t border-white/[0.08] p-2">
-        <label className="flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#0f1013] px-2 py-1.5 focus-within:border-white/20">
-          <span className="sr-only">Add a quick comment</span>
-          <input
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="Add a quick comment…"
-            className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-subtle"
-          />
-          <Send size={12} className="text-subtle" aria-hidden="true" />
-        </label>
-      </form>
     </section>
   );
 }
 
-function OverviewTab({ capture, onUpdate }: ShowcaseDetailProps & { capture: PreviewCapture }) {
-  const toggleItem = (item: ChecklistItem) =>
-    onUpdate(capture.id, {
-      checklist: capture.checklist.map((c) => (c.id === item.id ? { ...c, done: !c.done } : c)),
-    });
-  const toggleLabel = (label: string) =>
-    onUpdate(capture.id, {
-      labels: capture.labels.includes(label)
-        ? capture.labels.filter((l) => l !== label)
-        : [...capture.labels, label],
-    });
-  const doneCount = capture.checklist.filter((c) => c.done).length;
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <blockquote className="border-l-2 border-[#7877c6]/60 pl-3 text-[13px] leading-5 text-secondary-foreground">
-          {capture.excerpt}
-        </blockquote>
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-subtle">
-          <Link2 size={12} aria-hidden="true" />
-          {capture.source}
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-1.5 text-xs">
-        <PropertyButton
-          label={`Status: ${STATUS_LABEL[capture.status]}. Click to change.`}
-          onClick={() => onUpdate(capture.id, { status: cycle(STATUS_ORDER, capture.status) })}
-        >
-          <StatusIcon status={capture.status} size={13} />
-          {STATUS_LABEL[capture.status]}
-        </PropertyButton>
-        <PropertyButton
-          label={`Priority: ${capture.priority}. Click to change.`}
-          onClick={() => onUpdate(capture.id, { priority: cycle(PRIORITY_ORDER, capture.priority) })}
-        >
-          <PriorityIcon priority={capture.priority} />
-          {capture.priority}
-        </PropertyButton>
-        <PropertyButton
-          label={`Assignee: ${capture.assignee}. Click to change.`}
-          onClick={() =>
-            onUpdate(capture.id, { assignee: cycle(MEMBERS.map((m) => m.name), capture.assignee) })
-          }
-        >
-          <Avatar name={capture.assignee} />
-          {capture.assignee}
-        </PropertyButton>
-      </div>
-      <div role="group" aria-label="Labels" className="flex flex-wrap gap-1.5 text-xs">
-        {LABELS.map((label) => {
-          const on = capture.labels.includes(label);
-          return (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={on}
-              onClick={() => toggleLabel(label)}
-              className={cn(
-                "rounded-md border px-2 py-0.5 transition-colors",
-                on
-                  ? "border-white/[0.16] bg-[#1e2028] text-foreground"
-                  : "border-dashed border-white/[0.1] text-subtle hover:text-foreground",
-              )}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-      <div>
-        <h4 className="mb-2 flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.14em] text-subtle">
-          Sub-items
-          <span className="tabular-nums normal-case tracking-normal">
-            {doneCount}/{capture.checklist.length}
-          </span>
-        </h4>
-        <ul className="flex flex-col gap-1">
-          {capture.checklist.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={item.done}
-                onClick={() => toggleItem(item)}
-                className="flex w-full items-center gap-2 rounded-md px-1 py-0.5 text-left text-xs transition-colors hover:bg-[#191b20]"
-              >
-                {item.done ? (
-                  <CheckCircle2 size={13} className="shrink-0 text-primary" aria-hidden="true" />
-                ) : (
-                  <Circle size={13} className="shrink-0 text-subtle" aria-hidden="true" />
-                )}
-                <span className={cn("relative transition-colors", item.done ? "text-subtle" : "text-muted-foreground")}>
-                  {item.text}
-                  <motion.span
-                    aria-hidden="true"
-                    initial={false}
-                    animate={{ scaleX: item.done ? 1 : 0 }}
-                    transition={FADE}
-                    className="absolute left-0 top-1/2 h-px w-full origin-left bg-subtle"
-                  />
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
+function ContentTab({ capture }: { capture: PreviewCapture }) {
+  // Plain text, whatever the capture holds, like the real reading pane.
+  return <p className="whitespace-pre-wrap text-[13px] leading-5 text-secondary-foreground">{capture.content}</p>;
 }
 
-function PropertyButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+function SourceTab({ capture }: { capture: PreviewCapture }) {
+  const domain = sourceDomain(capture.sourceUrl);
+  const Icon = domain ? Globe : StickyNote;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      className="flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#191b20] px-2 py-1 transition-colors hover:border-white/20 hover:bg-[#1e2028]"
-    >
-      {children}
-    </button>
+    <div className="flex flex-col gap-2">
+      <p className="flex items-center gap-1.5 text-subtle">
+        <Icon size={13} aria-hidden="true" />
+        {domain ?? "No source page"}
+      </p>
+      {capture.sourceUrl && <p className="break-all text-foreground">{capture.sourceUrl}</p>}
+      <Badge variant="outline" className="w-fit border-white/[0.12] text-[11px] text-muted-foreground">
+        {capture.origin === "extension" ? "Saved with the Chrome extension" : "Created on the website"}
+      </Badge>
+      <p className="text-muted-foreground">
+        {capture.origin === "extension"
+          ? "Selected text and page address were saved from the browser into the same library as notes written here."
+          : "Written by hand in the web app, so it has no source page."}
+      </p>
+    </div>
   );
 }
 
 function DetailsTab({ capture }: { capture: PreviewCapture }) {
   const rows = [
-    ["ID", capture.id],
-    ["Source", capture.source],
-    ["Workspace", capture.workspace],
-    ["Saved", `${capture.savedAt} ago`],
-    ["Captured with", "Browser extension"],
+    ["Workspace", workspaceName(capture.workspaceId)],
+    ["Type", capture.sourceUrl ? "Web capture" : "Note"],
+    ["Created", formatDateTime(capture.createdAt)],
+    ["Updated", formatDateTime(capture.updatedAt)],
   ];
   return (
-    <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-2 text-xs">
+    <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-2">
       {rows.map(([term, value]) => (
         <div key={term} className="contents">
           <dt className="text-subtle">{term}</dt>
@@ -305,23 +249,70 @@ function DetailsTab({ capture }: { capture: PreviewCapture }) {
   );
 }
 
-function ActivityTab({ capture }: { capture: PreviewCapture }) {
+type EditFormProps = {
+  capture: PreviewCapture;
+  onSave: (patch: Pick<PreviewCapture, "title" | "content" | "workspaceId">) => void;
+  onCancel: () => void;
+};
+
+function EditForm({ capture, onSave, onCancel }: EditFormProps) {
+  const [title, setTitle] = useState(capture.title);
+  const [content, setContent] = useState(capture.content);
+  const [workspaceId, setWorkspaceId] = useState(capture.workspaceId);
+  // Same rule as the real form: title and content are required.
+  const invalid = !title.trim() || !content.trim();
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (invalid) return;
+    onSave({ title: title.trim(), content: content.trim(), workspaceId });
+  }
+
   return (
-    <ul className="flex flex-col gap-2.5">
-      {capture.activity.map((entry) => (
-        <li key={entry.id} className="flex items-start gap-2 text-xs text-muted-foreground">
-          <Avatar name={entry.who} className="mt-0.5 size-5 text-[10px]" />
-          <span className="min-w-0 flex-1">
-            <span className="text-foreground">{entry.who}</span>{" "}
-            {entry.kind === "comment" ? (
-              <span className="mt-0.5 block text-secondary-foreground">{entry.text}</span>
-            ) : (
-              entry.text
+    <form onSubmit={submit} className="flex flex-col gap-2.5 text-xs">
+      <label className="flex flex-col gap-1 text-subtle">
+        Title
+        <Input
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          className="h-8 border-white/[0.08] bg-[#0f1013] text-xs text-foreground md:text-xs"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-subtle">
+        Content
+        <Textarea
+          value={content}
+          onChange={(event) => setContent(event.target.value)}
+          className="max-h-40 min-h-20 border-white/[0.08] bg-[#0f1013] text-xs text-foreground md:text-xs"
+        />
+      </label>
+      <div role="radiogroup" aria-label="Workspace" className="flex flex-wrap gap-1.5">
+        {WORKSPACES.map((workspace) => (
+          <button
+            key={workspace.id}
+            type="button"
+            role="radio"
+            aria-checked={workspaceId === workspace.id}
+            onClick={() => setWorkspaceId(workspace.id)}
+            className={cn(
+              "rounded-md border px-2 py-0.5 transition-colors",
+              workspaceId === workspace.id
+                ? "border-white/[0.16] bg-[#1e2028] text-foreground"
+                : "border-dashed border-white/[0.1] text-subtle hover:text-foreground",
             )}
-          </span>
-          <span className="shrink-0 tabular-nums text-subtle">{entry.when}</span>
-        </li>
-      ))}
-    </ul>
+          >
+            {workspace.name}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-1.5">
+        <Button type="submit" size="xs" disabled={invalid}>
+          Save changes
+        </Button>
+        <Button type="button" size="xs" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
   );
 }

@@ -1,22 +1,17 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { RotateCcw, Search, Zap } from "lucide-react";
+import { Folder, Globe, LayoutDashboard, Library, RotateCcw, Search, StickyNote } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { StatusIcon } from "@/components/landing/showcase-icons";
-import {
-  STATUS_LABEL,
-  STATUS_ORDER,
-  cycle,
-  type PreviewCapture,
-} from "@/components/landing/hero-preview-data";
+import { WORKSPACES, workspaceName, type PreviewCapture } from "@/components/landing/hero-preview-data";
 
-type Entry = { key: string; icon: ReactNode; label: string; id?: string; hint?: string; run: () => void };
+type Entry = { key: string; icon: ReactNode; label: string; hint?: string; run: () => void };
 
 type ShowcaseCommandPaletteProps = {
   captures: PreviewCapture[];
-  selected: PreviewCapture | undefined;
   onJump: (id: string) => void;
-  onUpdate: (id: string, patch: Partial<PreviewCapture>) => void;
+  onShowDashboard: () => void;
+  onShowAll: () => void;
+  onSelectWorkspace: (id: string) => void;
   onReset: () => void;
   onClose: () => void;
 };
@@ -24,9 +19,10 @@ type ShowcaseCommandPaletteProps = {
 // Escape is handled by the showcase's key handler, which also returns focus to it.
 export function ShowcaseCommandPalette({
   captures,
-  selected,
   onJump,
-  onUpdate,
+  onShowDashboard,
+  onShowAll,
+  onSelectWorkspace,
   onReset,
   onClose,
 }: ShowcaseCommandPaletteProps) {
@@ -34,40 +30,32 @@ export function ShowcaseCommandPalette({
   const [cursor, setCursor] = useState(0);
   const needle = query.trim().toLowerCase();
 
+  // Same full-text rule as the capture list: title or content.
   const captureEntries: Entry[] = captures
-    .filter((c) => !needle || c.id.toLowerCase().includes(needle) || c.title.toLowerCase().includes(needle))
+    .filter((c) => !needle || c.title.toLowerCase().includes(needle) || c.content.toLowerCase().includes(needle))
     .map((c) => ({
       key: c.id,
-      icon: <StatusIcon status={c.status} />,
-      id: c.id,
+      icon: c.sourceUrl ? (
+        <Globe size={14} className="text-subtle" aria-hidden="true" />
+      ) : (
+        <StickyNote size={14} className="text-subtle" aria-hidden="true" />
+      ),
       label: c.title,
+      hint: workspaceName(c.workspaceId),
       run: () => onJump(c.id),
     }));
 
+  const icon = (Icon: typeof Folder) => <Icon size={14} className="text-subtle" aria-hidden="true" />;
   const actions: Entry[] = [
-    ...(selected
-      ? [
-          {
-            key: "next-status",
-            icon: <Zap size={14} className="text-subtle" aria-hidden="true" />,
-            label: `Change status of ${selected.id}`,
-            hint: `→ ${STATUS_LABEL[cycle(STATUS_ORDER, selected.status)]}`,
-            run: () => onUpdate(selected.id, { status: cycle(STATUS_ORDER, selected.status) }),
-          },
-          {
-            key: "mark-reviewed",
-            icon: <Zap size={14} className="text-subtle" aria-hidden="true" />,
-            label: `Mark ${selected.id} as reviewed`,
-            run: () => onUpdate(selected.id, { status: "reviewed" }),
-          },
-        ]
-      : []),
-    {
-      key: "reset",
-      icon: <RotateCcw size={14} className="text-subtle" aria-hidden="true" />,
-      label: "Reset demo",
-      run: onReset,
-    },
+    { key: "go-dashboard", icon: icon(LayoutDashboard), label: "Go to Dashboard", run: onShowDashboard },
+    { key: "go-all", icon: icon(Library), label: "Go to All Captures", run: onShowAll },
+    ...WORKSPACES.map((w) => ({
+      key: `go-${w.id}`,
+      icon: icon(Folder),
+      label: `Open workspace ${w.name}`,
+      run: () => onSelectWorkspace(w.id),
+    })),
+    { key: "reset", icon: icon(RotateCcw), label: "Reset demo", run: onReset },
   ].filter((action) => !needle || action.label.toLowerCase().includes(needle));
 
   const entries = [...captureEntries, ...actions];
@@ -111,7 +99,6 @@ export function ShowcaseCommandPalette({
                 )}
               >
                 {entry.icon}
-                {entry.id && <span className="font-mono text-[11px] tabular-nums text-subtle">{entry.id}</span>}
                 <span className="truncate">{entry.label}</span>
                 {entry.hint && <span className="ml-auto shrink-0 text-[11px] text-subtle">{entry.hint}</span>}
               </li>
@@ -150,14 +137,14 @@ export function ShowcaseCommandPalette({
             setCursor(0);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search by ID or title, or run an action…"
+          placeholder="Search captures or jump to a page…"
           className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-subtle"
         />
         <kbd className="rounded-md border border-white/[0.08] px-1 font-sans text-[10px] text-subtle">esc</kbd>
       </label>
       <ul id="palette-listbox" role="listbox" aria-label="Results" className="max-h-[260px] overflow-hidden p-1">
         {renderGroup("Captures", captureEntries, 0)}
-        {renderGroup("Actions", actions, captureEntries.length)}
+        {renderGroup("Go to", actions, captureEntries.length)}
         {entries.length === 0 && <li className="px-2 py-3 text-xs text-muted-foreground">No results.</li>}
       </ul>
     </motion.div>

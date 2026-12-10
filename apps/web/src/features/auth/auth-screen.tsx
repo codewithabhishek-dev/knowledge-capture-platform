@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { safeInternalPath } from "@/lib/auth-navigation";
 import { handleTabListKeyDown } from "@/lib/tab-navigation";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import {
   AUTH_MODE_ORDER,
@@ -21,21 +21,22 @@ import { AuthForm } from "@/features/auth/auth-form";
 import type { FormValues } from "@/features/auth/validation";
 import { AuthPoster } from "@/features/auth/auth-poster";
 
-export function AuthScreen({ initialMode }: { initialMode: AuthMode }) {
+export function AuthScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = safeInternalPath(searchParams.get("next"));
   const registered = searchParams.get("registered") === "true";
   const hasQueryError = searchParams.has("error");
-  const [mode, setMode] = useState<AuthMode>(initialMode);
+  // The URL is the single source of truth for the mode (so back/forward and links work).
+  const mode: AuthMode = usePathname() === AUTH_MODES.signup.path ? "signup" : "signin";
   const config = AUTH_MODES[mode];
+  // From lg up the poster is a real column; below it, a decorative background (not focusable or announced).
+  const posterIsColumn = useMediaQuery("(min-width: 1024px)");
 
   function switchMode(next: AuthMode) {
     if (next === mode) return;
-    setMode(next);
-    // Keep the address bar truthful without a navigation, so the transition stays smooth.
     const query = searchParams.has("next") ? `?next=${encodeURIComponent(nextPath)}` : "";
-    window.history.replaceState(null, "", `${AUTH_MODES[next].path}${query}`);
+    router.replace(`${AUTH_MODES[next].path}${query}`);
   }
 
   async function handleSubmit(submitMode: AuthMode, values: FormValues): Promise<AuthResult> {
@@ -51,20 +52,26 @@ export function AuthScreen({ initialMode }: { initialMode: AuthMode }) {
   const notice = hasQueryError ? "Sign in could not be completed. Please try again." : "";
 
   return (
-    <main className="grid min-h-screen lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
-      <section className="flex flex-col bg-background px-6 py-8 sm:px-12 lg:px-16">
+    <main className="relative isolate grid min-h-dvh overflow-x-clip bg-background lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+      <section className="relative isolate flex flex-col px-4 py-6 sm:px-8 lg:px-16 lg:py-8">
+        {/* Soft colour blobs give the frosted panel something to blur, as on iOS. */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+          <div className="absolute -right-24 top-1/4 size-80 rounded-full bg-brand/25 blur-3xl" />
+          <div className="absolute -left-24 bottom-10 size-72 rounded-full bg-primary/15 blur-3xl" />
+        </div>
         <Link href="/" className="w-fit text-sm font-semibold tracking-tight text-foreground">
           Knowledge Capture
         </Link>
 
-        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
+          <div className="glass rounded-xl border p-5 transition-shadow sm:p-8">
           <div
             role="tablist"
             aria-label="Account"
             onKeyDown={(event) =>
               handleTabListKeyDown(event, modeIndex, AUTH_MODE_ORDER.length, (i) => switchMode(AUTH_MODE_ORDER[i]))
             }
-            className="mb-8 grid grid-cols-2 rounded-md border border-line bg-surface p-1"
+            className="mb-8 grid grid-cols-2 rounded-md border border-glass-border bg-glass-field p-1"
           >
             {AUTH_MODE_ORDER.map((tabMode) => (
               <button
@@ -79,7 +86,7 @@ export function AuthScreen({ initialMode }: { initialMode: AuthMode }) {
                 className={cn(
                   "h-9 rounded-md text-sm font-medium transition-colors",
                   tabMode === mode
-                    ? "bg-surface-soft text-foreground shadow-sm"
+                    ? "bg-glass-raised text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -122,12 +129,23 @@ export function AuthScreen({ initialMode }: { initialMode: AuthMode }) {
               {config.switchLabel}
             </button>
           </p>
+          </div>
         </div>
       </section>
 
-      {/* Last in the DOM so mobile and keyboard users reach the form first; shown on the left from lg up. */}
-      <aside aria-label="Product preview" className="relative flex overflow-hidden border-t border-border/50 lg:order-first lg:min-h-screen lg:border-t-0 lg:border-r">
-        <AuthPoster mode={mode} />
+      {/* Last in the DOM so keyboard users reach the form first. From lg up it is the left column;
+          below that it fills the page behind the form, dimmed so the glass panel stays readable. */}
+      <aside
+        aria-label={posterIsColumn ? "Product preview" : undefined}
+        aria-hidden={posterIsColumn ? undefined : true}
+        inert={!posterIsColumn}
+        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden lg:pointer-events-auto lg:relative lg:inset-auto lg:z-auto lg:order-first lg:min-h-screen lg:border-r lg:border-border/50"
+      >
+        <AuthPoster mode={mode} interactive={posterIsColumn} />
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-gradient-to-b from-background/20 via-background/45 to-background/70 lg:hidden"
+        />
       </aside>
     </main>
   );

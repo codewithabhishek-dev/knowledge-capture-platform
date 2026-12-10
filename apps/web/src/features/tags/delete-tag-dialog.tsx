@@ -2,16 +2,7 @@
 
 import { toast } from "sonner";
 import type { Tag } from "@knowledge-capture/shared";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import { useDeleteTag } from "@/features/tags/use-tags";
 
 interface DeleteTagDialogProps {
@@ -38,28 +29,20 @@ export function DeleteTagDialog({ tag, open, onOpenChange }: DeleteTagDialogProp
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete this tag?</AlertDialogTitle>
-          <AlertDialogDescription>
-            <span className="font-medium text-foreground">{tag.name}</span> will be removed from every capture
-            that uses it. The captures themselves are not deleted.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {deleteTag.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {deleteTag.error.message}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={deleteTag.isPending}>Cancel</AlertDialogCancel>
-          {/* A plain Button, not AlertDialogAction, so the dialog stays open if the request fails. */}
-          <Button variant="destructive" onClick={confirm} disabled={deleteTag.isPending}>
-            {deleteTag.isPending ? "Deleting..." : "Delete tag"}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDeleteDialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      title="Delete this tag?"
+      description={
+        <>
+          <span className="font-medium text-foreground">{tag.name}</span> will be removed from every capture
+          that uses it. The captures themselves are not deleted.
+        </>
+      }
+      confirmLabel="Delete tag"
+      isPending={deleteTag.isPending}
+      error={deleteTag.error}
+      onConfirm={confirm}
+    />
   );
 }

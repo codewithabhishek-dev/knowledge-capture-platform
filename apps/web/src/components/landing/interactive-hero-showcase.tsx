@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import {
   AnimatePresence,
   MotionConfig,
@@ -13,28 +21,42 @@ import {
 import { Command } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ShowcaseCommandPalette } from "@/components/landing/showcase-command-palette";
+import { ShowcaseDashboard } from "@/components/landing/showcase-dashboard";
 import { ShowcaseDetail } from "@/components/landing/showcase-detail";
 import { ShowcaseList } from "@/components/landing/showcase-list";
-import { ShowcaseSidebar } from "@/components/landing/showcase-sidebar";
+import { ShowcaseSidebar, type ShowcaseView } from "@/components/landing/showcase-sidebar";
 import {
+  NO_FILTERS,
   PREVIEW_CAPTURES,
-  matchesFilter,
-  matchesView,
-  viewLabel,
-  type FilterKey,
+  applyPatch,
+  matchesFilters,
+  type CaptureFilters,
   type PreviewCapture,
-  type ViewKey,
 } from "@/components/landing/hero-preview-data";
 
 // Max parallax offset in degrees, per the interaction spec.
 const PARALLAX_DEG = 2;
+const subscribeToHydration = () => () => {};
+const getHydrationSnapshot = () => true;
+const getServerHydrationSnapshot = () => false;
 
-export function InteractiveHeroShowcase() {
+type InteractiveHeroShowcaseProps = {
+  /** False when the showcase is only decoration (e.g. a page background): no global shortcuts. */
+  interactive?: boolean;
+};
+
+export function InteractiveHeroShowcase({ interactive = true }: InteractiveHeroShowcaseProps) {
   const [captures, setCaptures] = useState(PREVIEW_CAPTURES);
-  const [view, setView] = useState<ViewKey>("library");
-  const [filter, setFilter] = useState<FilterKey>("all");
+  const [view, setView] = useState<ShowcaseView>("captures");
+  const [filters, setFilters] = useState<CaptureFilters>(NO_FILTERS);
   const [selectedId, setSelectedId] = useState(PREVIEW_CAPTURES[0].id);
+  const hydrated = useSyncExternalStore(
+    subscribeToHydration,
+    getHydrationSnapshot,
+    getServerHydrationSnapshot,
+  );
   const [workspacesOpen, setWorkspacesOpen] = useState(true);
+  const [tagsOpen, setTagsOpen] = useState(true);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const windowRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -43,8 +65,8 @@ export function InteractiveHeroShowcase() {
   const reduceMotion = useReducedMotion();
 
   const visible = useMemo(
-    () => captures.filter((c) => matchesView(c, view) && matchesFilter(c, filter)),
-    [captures, view, filter],
+    () => captures.filter((c) => matchesFilters(c, filters)),
+    [captures, filters],
   );
   const selected = visible.find((c) => c.id === selectedId) ?? visible[0];
 
@@ -78,32 +100,37 @@ export function InteractiveHeroShowcase() {
   }
 
   function updateCapture(id: string, patch: Partial<PreviewCapture>) {
-    setCaptures((current) => current.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+    setCaptures((current) => current.map((c) => (c.id === id ? applyPatch(c, patch) : c)));
   }
 
-  // Reading a capture clears its unread dot.
-  function selectCapture(id: string) {
-    setSelectedId(id);
-    updateCapture(id, { unread: false });
+  function deleteCapture(id: string) {
+    setCaptures((current) => current.filter((c) => c.id !== id));
   }
 
-  function showView(nextView: ViewKey, nextFilter: FilterKey) {
-    setView(nextView);
-    setFilter(nextFilter);
-    const first = captures.find((c) => matchesView(c, nextView) && matchesFilter(c, nextFilter));
-    if (first) selectCapture(first.id);
+  // Changing filters can hide the open capture; selection then falls back to the first match.
+  function showLibrary(nextFilters: CaptureFilters) {
+    setView("captures");
+    setFilters(nextFilters);
+  }
+
+  function selectWorkspace(id: string) {
+    showLibrary({ ...filters, workspaceId: id });
+  }
+
+  function toggleTag(id: string) {
+    const tagIds = filters.tagIds.includes(id) ? filters.tagIds.filter((t) => t !== id) : [...filters.tagIds, id];
+    showLibrary({ ...filters, tagIds });
   }
 
   function jumpTo(id: string) {
-    setView("library");
-    setFilter("all");
-    selectCapture(id);
+    showLibrary(NO_FILTERS);
+    setSelectedId(id);
   }
 
   function resetDemo() {
     setCaptures(PREVIEW_CAPTURES);
-    setView("library");
-    setFilter("all");
+    setView("captures");
+    setFilters(NO_FILTERS);
     setSelectedId(PREVIEW_CAPTURES[0].id);
   }
 
@@ -130,6 +157,7 @@ export function InteractiveHeroShowcase() {
   }, []);
 
   useEffect(() => {
+    if (!interactive) return;
     function handleShortcut(event: globalThis.KeyboardEvent) {
       if (!onScreen.current) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -142,17 +170,18 @@ export function InteractiveHeroShowcase() {
     }
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, [paletteOpen]);
+  }, [paletteOpen, interactive]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    // Arrow keys belong to text inputs (palette, comment box) while typing.
-    if (paletteOpen || event.target instanceof HTMLInputElement) return;
+    // Arrow keys belong to text fields (palette, search, edit form) while typing.
+    if (paletteOpen || view !== "captures") return;
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     if (!selected || visible.length === 0) return;
     event.preventDefault();
     const step = event.key === "ArrowDown" ? 1 : -1;
     const index = visible.findIndex((c) => c.id === selected.id);
-    selectCapture(visible[Math.min(Math.max(index + step, 0), visible.length - 1)].id);
+    setSelectedId(visible[Math.min(Math.max(index + step, 0), visible.length - 1)].id);
   }
 
   return (
@@ -175,7 +204,7 @@ export function InteractiveHeroShowcase() {
           className="absolute left-1/2 top-0 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-[#141519]/90 px-3 py-1 text-[11px] text-muted-foreground shadow-[inset_0_1px_0_0_rgba(255,255,255,0.07)] backdrop-blur transition-colors hover:text-foreground"
         >
           <span className="size-1.5 rounded-full bg-[#7877c6]" aria-hidden="true" />
-          Interactive Demo
+          Interactive preview · sample data
           <span className="hidden items-center gap-1 sm:flex">
             · Click items or press
             <kbd className="flex items-center font-sans text-foreground">
@@ -204,6 +233,7 @@ export function InteractiveHeroShowcase() {
               role="group"
               aria-label="Interactive preview of the capture library. Use the up and down arrow keys to move between captures, or press Command K to search."
               tabIndex={0}
+              data-hydrated={hydrated ? "true" : undefined}
               onKeyDown={handleKeyDown}
               className={cn(
                 "pointer-events-auto relative flex h-[500px] overflow-clip rounded-md border border-white/[0.08] bg-[#141519] text-left text-[13px] text-foreground outline-none md:h-[540px]",
@@ -214,20 +244,31 @@ export function InteractiveHeroShowcase() {
               <ShowcaseSidebar
                 captures={captures}
                 view={view}
-                onChangeView={(next) => showView(next, filter)}
+                filters={filters}
                 workspacesOpen={workspacesOpen}
+                tagsOpen={tagsOpen}
+                onShowDashboard={() => setView("dashboard")}
+                onShowAll={() => showLibrary(NO_FILTERS)}
+                onSelectWorkspace={selectWorkspace}
+                onToggleTag={toggleTag}
                 onToggleWorkspaces={() => setWorkspacesOpen((open) => !open)}
+                onToggleTags={() => setTagsOpen((open) => !open)}
                 onOpenSearch={() => setPaletteOpen(true)}
               />
-              <ShowcaseList
-                title={viewLabel(view)}
-                captures={visible}
-                filter={filter}
-                onFilterChange={(next) => showView(view, next)}
-                selectedId={selected?.id}
-                onSelect={selectCapture}
-              />
-              <ShowcaseDetail capture={selected} onUpdate={updateCapture} />
+              {view === "dashboard" ? (
+                <ShowcaseDashboard captures={captures} onOpenCapture={jumpTo} onOpenWorkspace={selectWorkspace} />
+              ) : (
+                <>
+                  <ShowcaseList
+                    captures={visible}
+                    filters={filters}
+                    onFiltersChange={(next) => setFilters(next)}
+                    selectedId={selected?.id}
+                    onSelect={setSelectedId}
+                  />
+                  <ShowcaseDetail capture={selected} onUpdate={updateCapture} onDelete={deleteCapture} />
+                </>
+              )}
               <AnimatePresence>
                 {paletteOpen && (
                   <motion.div
@@ -249,9 +290,10 @@ export function InteractiveHeroShowcase() {
                 {paletteOpen && (
                   <ShowcaseCommandPalette
                     captures={captures}
-                    selected={selected}
                     onJump={jumpTo}
-                    onUpdate={updateCapture}
+                    onShowDashboard={() => setView("dashboard")}
+                    onShowAll={() => showLibrary(NO_FILTERS)}
+                    onSelectWorkspace={selectWorkspace}
                     onReset={resetDemo}
                     onClose={closePalette}
                   />
