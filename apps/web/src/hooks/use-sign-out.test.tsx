@@ -37,6 +37,14 @@ beforeEach(() => {
 });
 
 describe("useSignOut", () => {
+  it("does not revoke extension sessions when no extension connection is present", async () => {
+    render(<SignOutButton />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/"));
+    expect(mocks.apiRequest).not.toHaveBeenCalled();
+  });
+
   it("revokes extension sessions before ending the website session", async () => {
     localStorage.setItem(EXTENSION_CONNECTED_FLAG, "1");
     render(<SignOutButton />);

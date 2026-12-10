@@ -16,13 +16,15 @@ export function useSignOut() {
     setSigningOut(true);
     setError("");
     try {
-      try {
-        await apiRequest("/extension/sessions/revoke", { method: "POST" });
-      } catch {
-        setError("We could not disconnect the browser extension. Please try signing out again.");
-        return;
+      if (localStorage.getItem(EXTENSION_CONNECTED_FLAG) === "1") {
+        try {
+          await apiRequest("/extension/sessions/revoke", { method: "POST" });
+        } catch {
+          setError("We could not disconnect the browser extension. Please try signing out again.");
+          return;
+        }
+        setLocalFlag(EXTENSION_CONNECTED_FLAG, false);
       }
-      setLocalFlag(EXTENSION_CONNECTED_FLAG, false);
 
       const { error: signOutError } = await createSupabaseBrowserClient().auth.signOut();
       if (signOutError) {

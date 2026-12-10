@@ -303,7 +303,10 @@ async def test_website_logout_revokes_extension_sessions_and_pending_authorizati
         async def scalars(self, _statement: Any) -> Rows:
             return self.results.pop(0)
 
-    revoked_sessions, cancelled_authorizations = await extension_auth.revoke_user_extension_sessions(
+    (
+        revoked_sessions,
+        cancelled_authorizations,
+    ) = await extension_auth.revoke_user_extension_sessions(
         RevokeSession(),  # type: ignore[arg-type]
         AuthenticatedUser(id=str(USER_ID), email=None),
     )
