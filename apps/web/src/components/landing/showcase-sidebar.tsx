@@ -1,54 +1,53 @@
 import type { ReactNode } from "react";
 import { motion } from "framer-motion";
-import { ChevronDown, Eye, Folder, Inbox, Library, Search, Star, User, type LucideIcon } from "lucide-react";
+import { ChevronDown, Folder, Hash, LayoutDashboard, Library, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  NAV_VIEWS,
-  WORKSPACES,
-  matchesView,
-  type NavKey,
-  type PreviewCapture,
-  type ViewKey,
-} from "@/components/landing/hero-preview-data";
+import { TAGS, WORKSPACES, type CaptureFilters, type PreviewCapture } from "@/components/landing/hero-preview-data";
 
-const NAV_ICON: Record<NavKey, LucideIcon> = {
-  library: Library,
-  unread: Inbox,
-  mine: User,
-  review: Eye,
-  starred: Star,
-};
+export type ShowcaseView = "dashboard" | "captures";
 
 type ShowcaseSidebarProps = {
   captures: PreviewCapture[];
-  view: ViewKey;
-  onChangeView: (view: ViewKey) => void;
+  view: ShowcaseView;
+  filters: CaptureFilters;
   workspacesOpen: boolean;
+  tagsOpen: boolean;
+  onShowDashboard: () => void;
+  onShowAll: () => void;
+  onSelectWorkspace: (id: string) => void;
+  onToggleTag: (id: string) => void;
   onToggleWorkspaces: () => void;
+  onToggleTags: () => void;
   onOpenSearch: () => void;
 };
 
 export function ShowcaseSidebar({
   captures,
   view,
-  onChangeView,
+  filters,
   workspacesOpen,
+  tagsOpen,
+  onShowDashboard,
+  onShowAll,
+  onSelectWorkspace,
+  onToggleTag,
   onToggleWorkspaces,
+  onToggleTags,
   onOpenSearch,
 }: ShowcaseSidebarProps) {
-  const countFor = (key: ViewKey) => captures.filter((c) => matchesView(c, key)).length;
+  const inLibrary = view === "captures";
 
   return (
     <nav
-      aria-label="Preview library navigation"
-      className="hidden w-[205px] shrink-0 flex-col border-r border-white/[0.08] bg-[#0f1013] p-2 lg:flex"
+      aria-label="Preview navigation"
+      className="hidden w-[205px] shrink-0 flex-col gap-0.5 border-r border-white/[0.08] bg-[#0f1013] p-2 lg:flex"
     >
       <div className="mb-2 flex items-center justify-between px-1.5 py-1">
         <span className="flex items-center gap-2 text-xs font-medium">
           <span className="grid size-5 place-items-center rounded-md bg-primary text-[10px] font-semibold text-primary-foreground">
             K
           </span>
-          Personal
+          Knowledge
         </span>
         <button
           type="button"
@@ -61,35 +60,47 @@ export function ShowcaseSidebar({
         </button>
       </div>
       <ul className="flex flex-col gap-0.5">
-        {NAV_VIEWS.map(({ key, label }) => {
-          const Icon = NAV_ICON[key];
-          return (
-            <NavButton key={key} active={view === key} count={countFor(key)} onClick={() => onChangeView(key)}>
-              <Icon size={14} aria-hidden="true" />
-              {label}
-            </NavButton>
-          );
-        })}
+        <NavButton active={view === "dashboard"} onClick={onShowDashboard}>
+          <LayoutDashboard size={14} aria-hidden="true" />
+          Dashboard
+        </NavButton>
+        <NavButton
+          active={inLibrary && !filters.workspaceId}
+          count={captures.length}
+          onClick={onShowAll}
+        >
+          <Library size={14} aria-hidden="true" />
+          All Captures
+        </NavButton>
       </ul>
-      <button
-        type="button"
-        onClick={onToggleWorkspaces}
-        aria-expanded={workspacesOpen}
-        className="mt-4 flex items-center gap-1 px-1.5 py-1 text-[11px] font-medium text-subtle transition-colors hover:text-foreground"
-      >
-        Workspaces
-        <ChevronDown
-          size={12}
-          className={cn("transition-transform", !workspacesOpen && "-rotate-90")}
-          aria-hidden="true"
-        />
-      </button>
+      <SectionToggle label="Workspaces" open={workspacesOpen} onToggle={onToggleWorkspaces} />
       {workspacesOpen && (
         <ul className="flex flex-col gap-0.5">
-          {WORKSPACES.map((name) => (
-            <NavButton key={name} active={view === name} count={countFor(name)} onClick={() => onChangeView(name)}>
+          {WORKSPACES.map((workspace) => (
+            <NavButton
+              key={workspace.id}
+              active={inLibrary && filters.workspaceId === workspace.id}
+              count={captures.filter((c) => c.workspaceId === workspace.id).length}
+              onClick={() => onSelectWorkspace(workspace.id)}
+            >
               <Folder size={14} aria-hidden="true" />
-              {name}
+              {workspace.name}
+            </NavButton>
+          ))}
+        </ul>
+      )}
+      <SectionToggle label="Tags" open={tagsOpen} onToggle={onToggleTags} />
+      {tagsOpen && (
+        <ul className="flex flex-col gap-0.5">
+          {TAGS.map((tag) => (
+            <NavButton
+              key={tag.id}
+              pressed={inLibrary && filters.tagIds.includes(tag.id)}
+              count={captures.filter((c) => c.tagIds.includes(tag.id)).length}
+              onClick={() => onToggleTag(tag.id)}
+            >
+              <Hash size={14} aria-hidden="true" />
+              {tag.name}
             </NavButton>
           ))}
         </ul>
@@ -98,26 +109,43 @@ export function ShowcaseSidebar({
   );
 }
 
-function NavButton({
-  active,
-  count,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  count: number;
+function SectionToggle({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="mt-3 flex items-center gap-1 px-1.5 py-1 text-[11px] font-medium text-subtle transition-colors hover:text-foreground"
+    >
+      {label}
+      <ChevronDown size={12} className={cn("transition-transform", !open && "-rotate-90")} aria-hidden="true" />
+    </button>
+  );
+}
+
+type NavButtonProps = {
+  /** Current page/destination (single selection, animated pill). */
+  active?: boolean;
+  /** Toggle filter that can be on together with others (tags). */
+  pressed?: boolean;
+  count?: number;
   onClick: () => void;
   children: ReactNode;
-}) {
+};
+
+function NavButton({ active = false, pressed, count, onClick, children }: NavButtonProps) {
+  const highlighted = active || pressed;
   return (
     <li>
       <button
         type="button"
         onClick={onClick}
         aria-current={active ? "true" : undefined}
+        aria-pressed={pressed}
         className={cn(
           "relative flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-[13px] transition-colors",
-          active ? "text-foreground" : "text-muted-foreground hover:bg-[#191b20] hover:text-foreground",
+          highlighted ? "text-foreground" : "text-muted-foreground hover:bg-[#191b20] hover:text-foreground",
+          pressed && "bg-[#1e2028]",
         )}
       >
         {active && (
@@ -128,7 +156,7 @@ function NavButton({
           />
         )}
         <span className="relative flex min-w-0 flex-1 items-center gap-2 truncate">{children}</span>
-        <span className="relative text-[11px] tabular-nums text-subtle">{count}</span>
+        {count !== undefined && <span className="relative text-[11px] tabular-nums text-subtle">{count}</span>}
       </button>
     </li>
   );

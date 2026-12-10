@@ -17,17 +17,10 @@ describe("validateForm", () => {
       fullName: "Ada",
       email: "not-an-email",
       password: "short",
-      workspaceName: "",
     });
     expect(errors.email).toMatch(/valid email/i);
     expect(errors.password).toMatch(/at least 8/i);
   });
-});
-
-it("rejects an over-long optional workspace name but accepts none", () => {
-  const base = { ...EMPTY_VALUES, fullName: "Ada", email: "a@b.co", password: "password123" };
-  expect(validateForm("signup", base)).toEqual({});
-  expect(validateForm("signup", { ...base, workspaceName: "x".repeat(61) }).workspaceName).toBeDefined();
 });
 
 describe("getPasswordStrength", () => {

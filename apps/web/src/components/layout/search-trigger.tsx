@@ -23,6 +23,7 @@ export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
   return (
     <SidebarMenuButton
       onClick={onOpen}
+      data-close-sidebar
       tooltip={`Search (${shortcut})`}
       className="border border-sidebar-border bg-glass-field text-muted-foreground"
       aria-keyshortcuts="Control+K Meta+K"

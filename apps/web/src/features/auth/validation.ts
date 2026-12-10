@@ -7,12 +7,11 @@ import {
 export type FormValues = Record<FieldName, string>;
 export type FieldErrors = Partial<Record<FieldName, string>>;
 
-export const EMPTY_VALUES: FormValues = { fullName: "", email: "", password: "", workspaceName: "" };
+export const EMPTY_VALUES: FormValues = { fullName: "", email: "", password: "" };
 
 // Matches Supabase's own minimum plus a margin; strength below is advisory only.
 export const MIN_PASSWORD_LENGTH = 8;
 const MAX_NAME_LENGTH = 80;
-const MAX_WORKSPACE_NAME_LENGTH = 60;
 // Deliberately loose: the server is the real check, this only catches typos.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -32,11 +31,6 @@ const VALIDATORS: Record<FieldName, Validator> = {
     if (!EMAIL_PATTERN.test(email)) return "Enter a valid email address, like you@example.com.";
     return undefined;
   },
-  // Optional: only the length is checked.
-  workspaceName: (value) =>
-    value.trim().length > MAX_WORKSPACE_NAME_LENGTH
-      ? `Keep the workspace name under ${MAX_WORKSPACE_NAME_LENGTH} characters.`
-      : undefined,
   password: (value, mode) => {
     if (!value) return "Enter your password.";
     // Existing accounts may predate today's rules, so sign-in only requires a value.
