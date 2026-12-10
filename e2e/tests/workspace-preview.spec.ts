@@ -25,8 +25,11 @@ test.describe("landing preview", () => {
     const list = preview.getByRole("region", { name: "Captures" });
     const detail = preview.getByRole("region", { name: "Capture details" });
 
-    await preview.getByRole("button", { name: /FastAPI Dependency Injection/ }).click();
-    await expect(detail.getByText("FastAPI Dependency Injection").first()).toBeVisible();
+    await expect(preview).toHaveAttribute("data-hydrated", "true");
+    const fastApiCapture = preview.getByRole("button", { name: /FastAPI Dependency Injection/ });
+    await fastApiCapture.click();
+    await expect(fastApiCapture).toHaveAttribute("aria-pressed", "true");
+    await expect(detail.getByRole("heading", { name: "FastAPI Dependency Injection" })).toBeVisible();
 
     await preview.getByRole("button", { name: /^Backend Engineering/ }).first().click();
     await expect(list.getByRole("heading", { name: "Backend Engineering" })).toBeVisible();
