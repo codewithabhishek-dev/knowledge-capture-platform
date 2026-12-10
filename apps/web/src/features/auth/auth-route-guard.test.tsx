@@ -109,6 +109,27 @@ describe("AuthRouteGuard", () => {
     );
   });
 
+  it("does not show a sign-in status check when switching account modes", async () => {
+    mocks.pathname = "/auth/login";
+    const view = render(
+      <AuthRouteGuard>
+        <p>Account page</p>
+      </AuthRouteGuard>,
+    );
+
+    expect(await screen.findByText("Account page")).toBeTruthy();
+
+    mocks.pathname = "/auth/register";
+    view.rerender(
+      <AuthRouteGuard>
+        <p>Account page</p>
+      </AuthRouteGuard>,
+    );
+
+    expect(screen.getByText("Account page")).toBeTruthy();
+    expect(screen.queryByText("Checking your sign-in status...")).toBeNull();
+  });
+
   it("blocks public content when the session check fails", async () => {
     mocks.auth.getSession.mockRejectedValue(new Error("network failure"));
 

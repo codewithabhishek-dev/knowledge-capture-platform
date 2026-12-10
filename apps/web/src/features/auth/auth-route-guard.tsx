@@ -38,6 +38,7 @@ export function AuthRouteGuard({ children }: { children: ReactNode }) {
   const routeKey = search ? `${pathname}?${search}` : pathname;
   const [routeCheck, setRouteCheck] = useState<RouteCheck | null>(null);
   const guestOnlyPath = isGuestOnlyPath(pathname);
+  const checkKey = guestOnlyPath ? "guest-account" : routeKey;
   const isHydrated = useSyncExternalStore(
     subscribeToHydration,
     getHydrationSnapshot,
@@ -61,13 +62,13 @@ export function AuthRouteGuard({ children }: { children: ReactNode }) {
         );
         if (destination) {
           redirecting = true;
-          setRouteCheck({ routeKey, status: "redirecting" });
+          setRouteCheck({ routeKey: checkKey, status: "redirecting" });
           router.replace(destination);
           return;
         }
       }
 
-      setRouteCheck({ routeKey, status: "ready" });
+      setRouteCheck({ routeKey: checkKey, status: "ready" });
     }
 
     void Promise.resolve()
@@ -90,23 +91,23 @@ export function AuthRouteGuard({ children }: { children: ReactNode }) {
 
         const { data: sessionData, error } = result;
         if (error) {
-          setRouteCheck({ routeKey, status: "error" });
+          setRouteCheck({ routeKey: checkKey, status: "error" });
           return;
         }
         finishCheck(Boolean(sessionData.session));
       })
       .catch(() => {
-        if (active) setRouteCheck({ routeKey, status: "error" });
+        if (active) setRouteCheck({ routeKey: checkKey, status: "error" });
       });
 
     return () => {
       active = false;
       unsubscribe?.();
     };
-  }, [guestOnlyPath, pathname, routeKey, router, search]);
+  }, [guestOnlyPath, pathname, routeKey, checkKey, router, search]);
 
   if (!guestOnlyPath || !isHydrated) return children;
-  if (routeCheck?.routeKey !== routeKey || routeCheck.status === "redirecting") {
+  if (routeCheck?.routeKey !== checkKey || routeCheck.status === "redirecting") {
     return <AuthRouteStatus />;
   }
   if (routeCheck?.status === "error") {
