@@ -52,7 +52,7 @@ export function SidebarListSection({
           </CollapsibleTrigger>
         </SidebarGroupLabel>
         {action && (
-          <SidebarGroupAction title={action.label} aria-label={action.label} onClick={action.onClick}>
+          <SidebarGroupAction title={action.label} aria-label={action.label} data-close-sidebar onClick={action.onClick}>
             {action.icon}
           </SidebarGroupAction>
         )}

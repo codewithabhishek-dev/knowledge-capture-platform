@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookMarked } from "lucide-react";
@@ -15,6 +15,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { SearchTrigger } from "@/components/layout/search-trigger";
 import { SidebarTags } from "@/components/layout/sidebar-tags";
@@ -41,10 +42,18 @@ export function AppSidebar({
   onCreateTag,
 }: AppSidebarProps) {
   const pathname = usePathname();
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  // On mobile the sidebar is a sheet over the page: close it after choosing a link or an action
+  // (marked data-close-sidebar). Section toggles and row menus keep it open.
+  function closeOnChoice(event: MouseEvent<HTMLElement>) {
+    if (!isMobile) return;
+    if ((event.target as Element).closest("a[href], [data-close-sidebar]")) setOpenMobile(false);
+  }
 
   return (
     <Sidebar collapsible="icon" className="border-sidebar-border">
-      <SidebarHeader>
+      <SidebarHeader onClick={closeOnChoice}>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" tooltip="Knowledge Capture" asChild>
@@ -63,7 +72,7 @@ export function AppSidebar({
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent onClick={closeOnChoice}>
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu aria-label="Main navigation">

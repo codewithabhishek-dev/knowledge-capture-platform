@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  pathname: "/auth/login",
   router: { replace: vi.fn() },
   auth: {
     getSession: vi.fn(),
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => mocks.router,
+  usePathname: () => mocks.pathname,
   useSearchParams: () => new URLSearchParams(""),
 }));
 vi.mock("@/lib/supabase/client", () => ({
@@ -30,6 +32,7 @@ beforeEach(() => {
     "matchMedia",
     (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }),
   );
+  mocks.pathname = "/auth/login";
   mocks.router.replace.mockReset();
   mocks.auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
   mocks.auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
@@ -44,7 +47,7 @@ afterEach(() => {
 
 describe("AuthScreen", () => {
   it("shows field errors and does not call Supabase when the form is invalid", async () => {
-    render(<AuthScreen initialMode="signin" />);
+    render(<AuthScreen />);
     const email = await screen.findByLabelText("Email");
     fireEvent.submit(email.closest("form")!);
 
@@ -54,30 +57,34 @@ describe("AuthScreen", () => {
   });
 
   it("toggles password visibility", async () => {
-    render(<AuthScreen initialMode="signin" />);
+    render(<AuthScreen />);
     const password = await screen.findByLabelText("Password");
     expect(password.getAttribute("type")).toBe("password");
     fireEvent.click(screen.getByRole("button", { name: "Show password" }));
     expect(password.getAttribute("type")).toBe("text");
   });
 
-  it("switches between modes from one form, adding and removing fields", async () => {
-    render(<AuthScreen initialMode="signin" />);
+  it("switches between modes by navigating, adding and removing fields", async () => {
+    const { rerender } = render(<AuthScreen />);
     expect(screen.queryByLabelText("Full name")).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "Create account" }));
+    // The URL drives the mode, so the screen only changes once the router reports the new path.
+    expect(mocks.router.replace).toHaveBeenCalledWith("/auth/register");
+    mocks.pathname = "/auth/register";
+    rerender(<AuthScreen />);
     expect(await screen.findByLabelText("Full name")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Create your account" })).toBeTruthy();
-    expect(screen.queryByText("How will you use it?")).toBeNull();
-    expect(window.location.pathname).toBe("/auth/register");
 
     fireEvent.click(screen.getByRole("tab", { name: "Sign in" }));
+    expect(mocks.router.replace).toHaveBeenLastCalledWith("/auth/login");
+    mocks.pathname = "/auth/login";
+    rerender(<AuthScreen />);
     await waitFor(() => expect(screen.queryByLabelText("Full name")).toBeNull());
-    expect(window.location.pathname).toBe("/auth/login");
   });
 
   it("signs in and returns to the requested page", async () => {
-    render(<AuthScreen initialMode="signin" />);
+    render(<AuthScreen />);
     fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "user@example.com" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret" } });
     fireEvent.submit(screen.getByLabelText("Password").closest("form")!);
@@ -89,7 +96,7 @@ describe("AuthScreen", () => {
 
   it("shows the service error returned by sign in", async () => {
     mocks.auth.signInWithPassword.mockResolvedValue({ error: new Error("Invalid login credentials") });
-    render(<AuthScreen initialMode="signin" />);
+    render(<AuthScreen />);
     fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "user@example.com" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "wrong" } });
     fireEvent.submit(screen.getByLabelText("Password").closest("form")!);
@@ -98,7 +105,7 @@ describe("AuthScreen", () => {
   });
 
   it("offers no social login buttons", async () => {
-    render(<AuthScreen initialMode="signin" />);
+    render(<AuthScreen />);
     await screen.findByLabelText("Email");
     expect(screen.queryByRole("button", { name: /google|github/i })).toBeNull();
   });

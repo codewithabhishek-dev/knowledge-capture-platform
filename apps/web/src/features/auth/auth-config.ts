@@ -1,5 +1,5 @@
 export type AuthMode = "signin" | "signup";
-export type FieldName = "fullName" | "email" | "password" | "workspaceName";
+export type FieldName = "fullName" | "email" | "password";
 
 export interface FieldDefinition {
   label: string;
@@ -12,7 +12,6 @@ export const FIELD_DEFINITIONS: Record<FieldName, FieldDefinition> = {
   fullName: { label: "Full name", type: "text", placeholder: "Ada Lovelace", autoComplete: "name" },
   email: { label: "Email", type: "email", placeholder: "you@example.com", autoComplete: "email" },
   password: { label: "Password", type: "password", placeholder: "At least 8 characters", autoComplete: "off" },
-  workspaceName: { label: "Workspace name (optional)", type: "text", placeholder: "e.g. Research notes", autoComplete: "organization" },
 };
 
 export interface AuthModeConfig {
@@ -66,7 +65,7 @@ export const AUTH_MODES: Record<AuthMode, AuthModeConfig> = {
     posterCopy: "Save a useful passage with its source, then organize it into a workspace of your own.",
     submitLabel: "Create account",
     submittingLabel: "Creating account...",
-    fields: ["fullName", "email", "password", "workspaceName"],
+    fields: ["fullName", "email", "password"],
     passwordAutoComplete: "new-password",
     showPasswordStrength: true,
     showRememberMe: false,

@@ -32,10 +32,7 @@ export async function signUpWithEmail(values: FormValues): Promise<AuthResult> {
       password: values.password,
       options: {
         // Stored in Supabase user metadata; nothing in the backend reads it yet.
-        data: {
-          full_name: values.fullName.trim(),
-          ...(values.workspaceName.trim() && { workspace_name: values.workspaceName.trim() }),
-        },
+        data: { full_name: values.fullName.trim() },
       },
     });
     if (error) return { status: "error", message: error.message };

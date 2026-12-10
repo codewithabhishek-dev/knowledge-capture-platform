@@ -27,8 +27,7 @@ vi.mock("@/lib/supabase/client", () => ({
   createSupabaseBrowserClient: () => ({ auth: mocks.auth }),
 }));
 
-import LoginPage from "./(auth)/auth/login/page";
-import RegisterPage from "./(auth)/auth/register/page";
+import AccountLayout from "./(auth)/auth/(account)/layout";
 import AppLayout from "./(app)/app/layout";
 import ExtensionAuthorizationPage from "./(auth)/auth/extension/page";
 import { AuthRouteGuard } from "@/features/auth/auth-route-guard";
@@ -97,7 +96,7 @@ describe("website authentication", () => {
 
     render(
       <AuthRouteGuard>
-        <LoginPage />
+        <AccountLayout>{null}</AccountLayout>
       </AuthRouteGuard>,
     );
 
@@ -108,7 +107,8 @@ describe("website authentication", () => {
 
   it("creates an account and returns to the safe requested page without email confirmation", async () => {
     mocks.search = "next=%2Fauth%2Fextension%3Fstate%3Dtest";
-    render(<RegisterPage />);
+    mocks.pathname = "/auth/register";
+    render(<AccountLayout>{null}</AccountLayout>);
     await screen.findByRole("button", { name: /create account/i });
 
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Ada Lovelace" } });
@@ -128,7 +128,8 @@ describe("website authentication", () => {
 
   it("signs in after registration when Supabase does not return a session", async () => {
     mocks.auth.signUp.mockResolvedValue({ data: { session: null }, error: null });
-    render(<RegisterPage />);
+    mocks.pathname = "/auth/register";
+    render(<AccountLayout>{null}</AccountLayout>);
     await screen.findByRole("button", { name: /create account/i });
 
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Ada Lovelace" } });

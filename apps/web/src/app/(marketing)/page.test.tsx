@@ -47,7 +47,8 @@ describe("public landing page", () => {
     fireEvent.click(screen.getByRole("button", { name: /select sample passage/i }));
     fireEvent.click(screen.getByRole("button", { name: /save capture/i }));
     await screen.findByRole("heading", { name: "AI & Machine Learning" });
-    fireEvent.click(screen.getByRole("button", { name: /all captures/i }));
+    const demo = within(document.getElementById("product-demo") as HTMLElement);
+    fireEvent.click(demo.getByRole("button", { name: /all captures/i }));
     expect(screen.getByRole("heading", { name: "All captures" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /useful resources/i }));
     expect(screen.getByText(/no captures in this workspace yet/i)).toBeTruthy();
@@ -67,57 +68,85 @@ describe("public landing page", () => {
     expect(screen.getByRole("heading", { name: /from a useful line to a library with context/i })).toBeTruthy();
   });
 
-  it("lets visitors step through the hero library preview and change a capture status", async () => {
+  it("steps through hero captures and switches the Content, Source and Details sections", async () => {
     render(<Home />);
 
     const preview = screen.getByRole("group", { name: /interactive preview of the capture library/i });
-    expect(screen.getByRole("region", { name: "Capture details" }).textContent).toContain("CAP-142");
+    const details = screen.getByRole("region", { name: "Capture details" });
+    expect(details.textContent).toContain("Understanding Transformer Architecture");
 
     fireEvent.keyDown(preview, { key: "ArrowDown" });
     // The detail pane swaps items after its exit animation finishes.
-    await screen.findByRole("heading", { name: /idempotency keys/i });
-    fireEvent.click(screen.getByRole("button", { name: /status: reading/i }));
-    expect(await screen.findByRole("button", { name: /status: in review/i })).toBeTruthy();
+    await screen.findByRole("heading", { name: "FastAPI Dependency Injection" });
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Source" }));
+    expect((await screen.findByText(/fastapi-guides\.example\/dependencies/)).textContent).toContain("https://");
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Details" }));
+    expect(await screen.findByText("Created")).toBeTruthy();
+    expect(screen.getByText("Updated")).toBeTruthy();
   });
 
-  it("clears the unread dot, filters the list, and toggles star and sub-items in the hero preview", async () => {
+  it("searches, filters by workspace and tag, and navigates in the hero preview", async () => {
     render(<Home />);
 
-    const list = screen.getByRole("region", { name: /library captures/i });
-    expect(within(list).getAllByLabelText("Unread")).toHaveLength(3);
-    fireEvent.click(within(list).getByRole("button", { name: /CAP-139/ }));
-    expect(within(list).getAllByLabelText("Unread")).toHaveLength(2);
+    const list = screen.getByRole("region", { name: "Captures" });
+    const nav = screen.getByRole("navigation", { name: /preview navigation/i });
+    expect(within(list).getByText("Building Reliable AI Agents")).toBeTruthy();
 
-    fireEvent.click(within(list).getByRole("button", { name: "Priority" }));
-    expect(within(list).queryByRole("button", { name: /CAP-127/ })).toBeNull();
-    fireEvent.click(within(list).getByRole("button", { name: /CAP-139/ }));
+    fireEvent.change(within(list).getByRole("textbox", { name: /search captures/i }), { target: { value: "event loop" } });
+    expect(within(list).getByText("Python Async Programming")).toBeTruthy();
+    expect(within(list).queryByText("Building Reliable AI Agents")).toBeNull();
+    fireEvent.change(within(list).getByRole("textbox", { name: /search captures/i }), { target: { value: "zzz" } });
+    expect(within(list).getByText(/no captures match/i)).toBeTruthy();
+    fireEvent.click(within(nav).getByRole("button", { name: /all captures/i }));
+    expect((within(list).getByRole("textbox", { name: /search captures/i }) as HTMLInputElement).value).toBe("");
+    fireEvent.click(within(nav).getByRole("button", { name: /Databases/ }));
+    expect(within(list).queryByText("Python Async Programming")).toBeNull();
+    expect(within(list).getByText("PostgreSQL Index Optimization")).toBeTruthy();
 
-    fireEvent.click(await screen.findByRole("button", { name: /add to starred/i }));
-    expect(screen.getByRole("button", { name: /remove from starred/i })).toBeTruthy();
+    fireEvent.click(within(nav).getByRole("button", { name: /#?performance/ }));
+    expect(within(list).queryByText(/Ownership checks/)).toBeNull();
+    fireEvent.click(within(list).getByRole("button", { name: "Remove filter Databases" }));
+    expect(within(list).getByText("Python Async Programming")).toBeTruthy();
 
-    const subItem = await screen.findByRole("checkbox", { name: /note the key format/i });
-    expect(subItem.getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(subItem);
-    expect(subItem.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(within(nav).getByRole("button", { name: /dashboard/i }));
+    expect(await screen.findByRole("region", { name: "Dashboard" })).toBeTruthy();
   });
 
-  it("jumps to a capture from the hero command palette and adds a comment", async () => {
+  it("edits, tags and deletes a capture in the hero preview", async () => {
+    render(<Home />);
+
+    const details = screen.getByRole("region", { name: "Capture details" });
+    fireEvent.click(within(details).getByRole("button", { name: "#python" }));
+    expect(within(details).getByRole("button", { name: "#python" }).getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(within(details).getByRole("button", { name: /edit/i }));
+    const title = await within(details).findByRole("textbox", { name: "Title" });
+    fireEvent.change(title, { target: { value: "" } });
+    expect((within(details).getByRole("button", { name: /save changes/i }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(title, { target: { value: "Transformers, explained" } });
+    fireEvent.click(within(details).getByRole("button", { name: /save changes/i }));
+    expect(await within(details).findByRole("heading", { name: "Transformers, explained" })).toBeTruthy();
+
+    fireEvent.click(within(details).getByRole("button", { name: /delete/i }));
+    fireEvent.click(within(details).getByRole("button", { name: "Cancel" }));
+    expect(within(details).getByRole("heading", { name: "Transformers, explained" })).toBeTruthy();
+    fireEvent.click(within(details).getByRole("button", { name: /delete/i }));
+    fireEvent.click(within(details).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.queryByText("Transformers, explained")).toBeNull());
+  });
+
+  it("jumps to a capture from the hero command palette", async () => {
     render(<Home />);
 
     fireEvent.click(screen.getAllByRole("button", { name: /search captures/i })[0]);
     const search = screen.getByRole("combobox");
-    fireEvent.change(search, { target: { value: "retrieval" } });
+    fireEvent.change(search, { target: { value: "reliable" } });
     fireEvent.keyDown(search, { key: "Enter" });
     await waitFor(() => {
-      expect(screen.getByRole("region", { name: "Capture details" }).textContent).toContain("CAP-131");
+      expect(screen.getByRole("region", { name: "Capture details" }).textContent).toContain("Building Reliable AI Agents");
     });
     expect(screen.queryByRole("dialog")).toBeNull();
-
-    const comment = screen.getByRole("textbox", { name: /add a quick comment/i });
-    fireEvent.change(comment, { target: { value: "Worth sharing" } });
-    fireEvent.submit(comment.closest("form") as HTMLFormElement);
-    expect(await screen.findByText("Worth sharing")).toBeTruthy();
-    expect(screen.getByText("Just now")).toBeTruthy();
   });
 
   it("opens the hero command palette with Ctrl+K or Cmd+K from anywhere on the page", async () => {
