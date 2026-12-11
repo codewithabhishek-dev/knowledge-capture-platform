@@ -7,12 +7,6 @@ export type AuthResult =
 
 const SERVICE_UNREACHABLE = "We could not reach the sign-in service. Check your connection and try again.";
 
-function callbackUrl(nextPath: string): string {
-  const url = new URL("/auth/callback", window.location.origin);
-  url.searchParams.set("next", nextPath);
-  return url.toString();
-}
-
 export async function signInWithEmail(values: FormValues): Promise<AuthResult> {
   try {
     const { error } = await createSupabaseBrowserClient().auth.signInWithPassword({
@@ -48,17 +42,6 @@ export async function signUpWithEmail(values: FormValues): Promise<AuthResult> {
       status: "error",
       message: "Account created, but email confirmation is still enabled in Supabase. Disable it in Supabase Auth settings.",
     };
-  } catch {
-    return { status: "error", message: SERVICE_UNREACHABLE };
-  }
-}
-
-export async function sendPasswordReset(email: string): Promise<AuthResult> {
-  try {
-    const { error } = await createSupabaseBrowserClient().auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: callbackUrl("/auth/login"),
-    });
-    return error ? { status: "error", message: error.message } : { status: "success" };
   } catch {
     return { status: "error", message: SERVICE_UNREACHABLE };
   }

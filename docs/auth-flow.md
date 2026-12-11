@@ -18,6 +18,22 @@ extension connects to the same account.
 The website and extension have separate sessions. Signing out of the website
 does not sign the extension out.
 
+## Password recovery (emailed one-time code)
+
+Three pages, all using Supabase Auth directly (no backend endpoint):
+
+1. `/auth/forgot-password`: `resetPasswordForEmail(email)`. Supabase answers success for unknown
+   addresses, and the page shows the same message either way.
+2. `/auth/verify-reset-otp`: `verifyOtp({ email, token, type: "recovery" })` creates the recovery
+   session. Resend has a 60 s cooldown. Only the email and the send time are kept, in `sessionStorage`.
+3. `/auth/reset-password`: requires a session whose authentication method is `otp` (a bare visit or a
+   normal password session is sent back to step 1), then calls `updateUser({ password })` and goes to `/app`.
+
+Dashboard configuration (not in code): the **Reset Password** email template must render `{{ .Token }}`
+(see `docs/email-templates/recovery.html`), and the OTP length must be 8 (Auth > Providers > Email).
+The expiry shown to users is deliberately generic: set the real value under Auth > Providers > Email
+("Email OTP Expiration") and, if wanted, state it in the template.
+
 ## Website routes and sessions
 
 The browser Supabase client from `@supabase/ssr` stores the website session in
