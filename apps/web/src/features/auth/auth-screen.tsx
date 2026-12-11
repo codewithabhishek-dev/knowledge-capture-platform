@@ -12,7 +12,6 @@ import {
   type AuthMode,
 } from "@/features/auth/auth-config";
 import {
-  sendPasswordReset,
   signInWithEmail,
   signUpWithEmail,
   type AuthResult,
@@ -112,11 +111,7 @@ export function AuthScreen() {
               </p>
             )}
 
-            <AuthForm
-              mode={mode}
-              onSubmit={handleSubmit}
-              onForgotPassword={sendPasswordReset}
-            />
+            <AuthForm mode={mode} onSubmit={handleSubmit} />
           </div>
 
           <p className="mt-8 text-center text-sm text-muted-foreground">

@@ -1,0 +1,65 @@
+<!-- Supabase Auth > Email Templates > "Reset Password" (recovery). Subject: "Your Knowledge Capture verification code".
+     Paste this file as the message body. {{ .Token }} is the one-time code Supabase generates and verifies;
+     nothing here is computed by the application. No logo image is embedded because the repository has no
+     publicly hosted logo asset; add an <img> row above the wordmark once a public URL exists. -->
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Your verification code</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f4f5f2;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
+      Your Knowledge Capture verification code is {{ .Token }}.
+    </div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f5f2;">
+      <tr>
+        <td align="center" style="padding:32px 16px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background-color:#ffffff;border:1px solid #e3e6df;border-radius:6px;">
+            <tr>
+              <td style="padding:32px 32px 8px 32px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;letter-spacing:-0.01em;color:#1c2118;">
+                Knowledge Capture
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:16px 32px 0 32px;font-family:Arial,Helvetica,sans-serif;font-size:24px;line-height:1.3;font-weight:700;color:#1c2118;">
+                Verify your email
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:12px 32px 0 32px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#4a5144;">
+                We received a request to reset the password for the account linked to {{ .Email }}.
+                Enter this code on the verification page to continue.
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:24px 32px;">
+                <div style="display:inline-block;padding:16px 24px;background-color:#f4f5f2;border:1px solid #e3e6df;border-radius:6px;font-family:'Courier New',Courier,monospace;font-size:28px;line-height:1;font-weight:700;letter-spacing:6px;color:#1c2118;">
+                  {{ .Token }}
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:0 32px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#4a5144;">
+                The code expires shortly and can be used once. If it has expired, request a new one from the
+                verification page.
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:16px 32px 0 32px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#8a2c1f;font-weight:700;">
+                Never share this code with anyone. We will never ask you for it.
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px 32px 32px 32px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#7a8174;border-top:1px solid #e3e6df;">
+                If you did not request this, you can safely ignore this email. Your password will not change.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

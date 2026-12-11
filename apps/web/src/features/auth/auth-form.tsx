@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,14 +29,13 @@ interface AuthFormProps {
   /** Blocks submitting while the parent is still checking for an existing session. */
   disabled?: boolean;
   onSubmit: (mode: AuthMode, values: FormValues) => Promise<AuthResult>;
-  onForgotPassword: (email: string) => Promise<AuthResult>;
 }
 
 type Feedback = { mode: AuthMode; errors: FieldErrors; tone: "error" | "info"; message: string };
 
 const NO_FEEDBACK = (mode: AuthMode): Feedback => ({ mode, errors: {}, tone: "info", message: "" });
 
-export function AuthForm({ mode, disabled = false, onSubmit, onForgotPassword }: AuthFormProps) {
+export function AuthForm({ mode, disabled = false, onSubmit }: AuthFormProps) {
   const config = AUTH_MODES[mode];
   const [typedValues, setValues] = useState<FormValues>(EMPTY_VALUES);
   const [emailEdited, setEmailEdited] = useState(false);
@@ -93,28 +93,6 @@ export function AuthForm({ mode, disabled = false, onSubmit, onForgotPassword }:
       (result) => {
         if (mode === "signin" && result.status === "success") {
           saveEmail(remember ? values.email.trim() : null);
-        }
-      },
-    );
-  }
-
-  async function handleForgotPassword() {
-    const emailError = validateField(mode, "email", values.email);
-    if (emailError) {
-      setFeedback({ mode, errors: { email: emailError }, tone: "error", message: "" });
-      formRef.current?.querySelector<HTMLElement>("#auth-email")?.focus();
-      return;
-    }
-    await runAction(
-      () => onForgotPassword(values.email),
-      (result) => {
-        if (result.status === "success") {
-          setFeedback({
-            mode,
-            errors: {},
-            tone: "info",
-            message: "If an account exists for that email, a password reset link is on its way.",
-          });
         }
       },
     );
@@ -208,14 +186,12 @@ export function AuthForm({ mode, disabled = false, onSubmit, onForgotPassword }:
               </label>
             )}
             {config.showForgotPassword && (
-              <button
-                type="button"
-                onClick={handleForgotPassword}
-                disabled={busy}
-                className="rounded-md text-brand underline-offset-4 hover:underline disabled:opacity-50"
+              <Link
+                href="/auth/forgot-password"
+                className="rounded-md text-brand underline-offset-4 hover:underline"
               >
-                Forgot password
-              </button>
+                Forgot password?
+              </Link>
             )}
           </div>
         )}
