@@ -107,7 +107,9 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
     <CommandDialog
       open={open}
       onOpenChange={handleOpenChange}
-      className="sm:max-w-xl"
+      // Near the top on phones so the results are not pushed under the bottom edge or keyboard;
+      // from sm up it keeps the dialog's usual position (one third down).
+      className="top-[6dvh] sm:top-1/3 sm:max-w-xl"
       title="Search"
       description="Search your captures, or jump to a page, workspace or tag."
     >
@@ -118,7 +120,8 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
           onValueChange={setInput}
           placeholder="Search captures, or jump to..."
         />
-        <CommandList>
+        {/* The list never grows past the visible screen (dvh follows mobile browser bars). */}
+        <CommandList className="max-h-[calc(100dvh-8rem)] sm:max-h-72">
           {status && (
             <p
               role={status.alert ? "alert" : "status"}
