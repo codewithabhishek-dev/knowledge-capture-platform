@@ -16,7 +16,16 @@ from knowledge_capture.core.config import settings
 def get_engine() -> AsyncEngine:
     if not settings.DATABASE_URL:
         raise RuntimeError("DATABASE_URL must be configured before using the database")
-    return create_async_engine(settings.DATABASE_URL, echo=settings.RELOAD, pool_pre_ping=True)
+    return create_async_engine(
+        settings.DATABASE_URL,
+        # Statement logging is off: with RELOAD on (the default) it wrote every query to the
+        # console and slowed each request.
+        echo=False,
+        pool_pre_ping=True,
+        # A page load sends about 10 parallel requests; the default pool (5 + 10) made them queue.
+        pool_size=10,
+        max_overflow=10,
+    )
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:

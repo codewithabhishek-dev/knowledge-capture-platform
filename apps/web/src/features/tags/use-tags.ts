@@ -58,7 +58,7 @@ export function useDeleteTag() {
     onSuccess: (_data, id) => {
       dropTag(queryClient, id);
       // Lists filtered by this tag are stale; unfiltered lists do not contain tags.
-      return queryClient.invalidateQueries({ queryKey: ["captures", "list"] });
+      void queryClient.invalidateQueries({ queryKey: ["captures", "list"] });
     },
   });
 }

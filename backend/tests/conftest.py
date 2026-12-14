@@ -21,7 +21,14 @@ import pytest  # noqa: E402 - must follow the environment setup above
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 
 from knowledge_capture.core.rate_limit import reset_rate_limits  # noqa: E402
+from knowledge_capture.core.security import clear_auth_cache  # noqa: E402
 from knowledge_capture.main import app  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _clear_auth_cache() -> None:
+    # Tests reuse the same fake token with different fake Supabase answers.
+    clear_auth_cache()
 
 
 @pytest.fixture

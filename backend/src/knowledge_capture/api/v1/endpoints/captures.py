@@ -12,6 +12,7 @@ from knowledge_capture.core.security import AuthenticatedUser, get_current_user
 from knowledge_capture.db.session import get_db
 from knowledge_capture.schemas.capture import (
     CaptureCreateRequest,
+    CaptureListItem,
     CaptureListQuery,
     CaptureResponse,
     CaptureSummary,
@@ -49,12 +50,12 @@ async def create_capture(
     return capture
 
 
-@router.get("", response_model=list[CaptureResponse])
+@router.get("", response_model=list[CaptureListItem])
 async def list_captures(
     user: ReadUser,
     db: DatabaseSession,
     query: Annotated[CaptureListQuery, Query()],
-) -> list[CaptureResponse]:
+) -> list[CaptureListItem]:
     return await captures.list_captures(db, user, query)
 
 

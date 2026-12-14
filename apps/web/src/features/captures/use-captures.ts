@@ -7,7 +7,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import type { Capture, CaptureContentFormat, CaptureSummary, CaptureType, Tag } from "@knowledge-capture/shared";
+import type { Capture, CaptureContentFormat, CaptureListItem, CaptureSummary, CaptureType, Tag } from "@knowledge-capture/shared";
 import { captureListPath, type CaptureFilters } from "@/features/captures/capture-query";
 import { apiRequest } from "@/lib/api-request";
 
@@ -19,13 +19,14 @@ export const captureKeys = {
   tags: (id: string) => ["captures", "tags", id] as const,
 };
 
-function invalidateLists(queryClient: QueryClient) {
-  return Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["captures", "list"] }),
-    queryClient.invalidateQueries({ queryKey: ["captures", "search"] }),
-    // Dashboard counts change whenever a capture is created, edited or deleted.
-    queryClient.invalidateQueries({ queryKey: ["captures", "summary"] }),
-  ]);
+// Marks the lists stale and refetches them in the background. Deliberately not awaited:
+// a mutation's onSuccess that returns this promise keeps the save button busy until every
+// list has been refetched, which made each Save wait for several extra requests.
+function invalidateLists(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: ["captures", "list"] });
+  void queryClient.invalidateQueries({ queryKey: ["captures", "search"] });
+  // Dashboard counts change whenever a capture is created, edited or deleted.
+  void queryClient.invalidateQueries({ queryKey: ["captures", "summary"] });
 }
 
 // Captures also arrive from the browser extension, which this page cannot hear about: the
@@ -36,9 +37,18 @@ function invalidateLists(queryClient: QueryClient) {
 export const LIBRARY_REFRESH_MS = 15_000;
 
 export function useCaptures(filters: CaptureFilters) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: captureKeys.list(filters),
-    queryFn: () => apiRequest<Capture[]>(captureListPath(filters)),
+    queryFn: async () => {
+      const captures = await apiRequest<CaptureListItem[]>(captureListPath(filters));
+      // The list carries each capture's tags, so cards and the detail view read them from the
+      // tags cache instead of making one request per capture.
+      for (const capture of captures) {
+        if (capture.tags) queryClient.setQueryData(captureKeys.tags(capture.id), capture.tags);
+      }
+      return captures;
+    },
     // Keep the previous page on screen while the next one loads.
     placeholderData: keepPreviousData,
     refetchInterval: LIBRARY_REFRESH_MS,
@@ -96,7 +106,7 @@ export function useCreateCapture() {
       }),
     onSuccess: (capture) => {
       queryClient.setQueryData(captureKeys.detail(capture.id), capture);
-      return invalidateLists(queryClient);
+      invalidateLists(queryClient);
     },
   });
 }
@@ -109,7 +119,7 @@ export function useUpdateCapture(id: string) {
     onSuccess: (capture) => {
       // The PATCH response is the full capture, so the detail view updates without a refetch.
       queryClient.setQueryData(captureKeys.detail(id), capture);
-      return invalidateLists(queryClient);
+      invalidateLists(queryClient);
     },
   });
 }
@@ -121,7 +131,7 @@ export function useDeleteCapture() {
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: captureKeys.detail(id) });
       queryClient.removeQueries({ queryKey: captureKeys.tags(id) });
-      return invalidateLists(queryClient);
+      invalidateLists(queryClient);
     },
   });
 }
@@ -138,7 +148,7 @@ export function useReplaceCaptureTags() {
     onSuccess: (tags, { captureId }) => {
       queryClient.setQueryData(captureKeys.tags(captureId), tags);
       // A tag-filtered list may now include or exclude this capture.
-      return invalidateLists(queryClient);
+      invalidateLists(queryClient);
     },
   });
 }
