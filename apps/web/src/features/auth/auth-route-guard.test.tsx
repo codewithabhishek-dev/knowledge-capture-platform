@@ -121,4 +121,44 @@ describe("AuthRouteGuard", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.queryByText("Public landing page")).toBeNull();
   });
+
+  it("keeps the page visible when switching between sign in and sign up", async () => {
+    mocks.pathname = "/auth/login";
+    const view = render(
+      <AuthRouteGuard>
+        <p>Account screen</p>
+      </AuthRouteGuard>,
+    );
+    expect(await screen.findByText("Account screen")).toBeTruthy();
+
+    mocks.pathname = "/auth/register";
+    view.rerender(
+      <AuthRouteGuard>
+        <p>Account screen</p>
+      </AuthRouteGuard>,
+    );
+
+    expect(screen.queryByText("Checking your sign-in status...")).toBeNull();
+    expect(screen.getByText("Account screen")).toBeTruthy();
+  });
+
+  it("still redirects after switching if a session has appeared", async () => {
+    mocks.pathname = "/auth/login";
+    const view = render(
+      <AuthRouteGuard>
+        <p>Account screen</p>
+      </AuthRouteGuard>,
+    );
+    await screen.findByText("Account screen");
+
+    mocks.pathname = "/auth/register";
+    mocks.auth.getSession.mockResolvedValue({ data: { session: { user: { id: "u" } } }, error: null });
+    view.rerender(
+      <AuthRouteGuard>
+        <p>Account screen</p>
+      </AuthRouteGuard>,
+    );
+
+    await waitFor(() => expect(mocks.router.replace).toHaveBeenCalledWith("/app"));
+  });
 });

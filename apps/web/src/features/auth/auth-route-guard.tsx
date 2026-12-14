@@ -106,7 +106,11 @@ export function AuthRouteGuard({ children }: { children: ReactNode }) {
   }, [guestOnlyPath, pathname, routeKey, router, search]);
 
   if (!guestOnlyPath || !isHydrated) return children;
-  if (routeCheck?.routeKey !== routeKey || routeCheck.status === "redirecting") {
+  // A "ready" result stays valid when moving to another guest page (sign in <-> sign up): the
+  // visitor is still signed out, so the page must not flash the status message while the
+  // check repeats in the background. It still redirects if a session appears.
+  const alreadyVerified = routeCheck?.status === "ready";
+  if (!routeCheck || routeCheck.status === "redirecting" || (routeCheck.routeKey !== routeKey && !alreadyVerified)) {
     return <AuthRouteStatus />;
   }
   if (routeCheck?.status === "error") {
