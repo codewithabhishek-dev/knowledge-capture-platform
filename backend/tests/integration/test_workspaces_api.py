@@ -585,6 +585,7 @@ async def test_delete_of_workspace_with_live_captures_is_blocked_and_keeps_captu
     soft_deleted = False
     sign_in(alice)
     workspace = await _create(client, "Inbox")
+    await _create(client, "Spare")  # the only workspace cannot be deleted at all
     capture_id = uuid4()
     await connection.execute(
         text(
@@ -677,20 +678,23 @@ async def test_promotion_breaks_created_at_ties_by_lowest_id(
     assert await _default_ids(client) == [str(expected)]
 
 
-async def test_deleting_the_only_workspace_then_creating_one_makes_it_default(
+async def test_the_only_workspace_cannot_be_deleted_until_another_exists(
     client: AsyncClient, sign_in: SignIn, alice: UUID
 ) -> None:
     sign_in(alice)
     only = await _create(client, "Only")
 
-    assert (await client.delete(f"/api/v1/workspaces/{only['id']}")).status_code == 204
-    # A user with no workspace gets a default one back when listing.
-    assert [w["name"] for w in (await client.get("/api/v1/workspaces")).json()] == ["Default"]
-    assert (
-        await client.delete(f"/api/v1/workspaces/{(await _default_ids(client))[0]}")
-    ).status_code == 204
+    blocked = await client.delete(f"/api/v1/workspaces/{only['id']}")
 
-    assert (await _create(client, "Next"))["is_default"] is True
+    assert blocked.status_code == 409
+    assert blocked.json() == {"detail": "You cannot delete your only workspace"}
+    assert (await client.get(f"/api/v1/workspaces/{only['id']}")).status_code == 200
+
+    other = await _create(client, "Other")
+    assert (await client.delete(f"/api/v1/workspaces/{only['id']}")).status_code == 204
+    # The remaining workspace is promoted, and is now the one that cannot be deleted.
+    assert await _default_ids(client) == [other["id"]]
+    assert (await client.delete(f"/api/v1/workspaces/{other['id']}")).status_code == 409
 
 
 async def test_blocked_default_delete_returns_409_and_promotes_nothing(

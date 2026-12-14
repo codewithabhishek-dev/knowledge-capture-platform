@@ -784,6 +784,7 @@ async def test_workspace_whose_captures_were_all_deleted_can_be_deleted(
 ) -> None:
     sign_in(alice)
     workspace_id = await _workspace(client)
+    await _workspace(client, "Spare")  # the only workspace cannot be deleted
     capture = await _capture(client, workspace_id)
     await client.delete(f"/api/v1/captures/{capture['id']}")
 

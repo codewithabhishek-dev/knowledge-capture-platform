@@ -163,7 +163,7 @@ returns the same `404` as one that does not exist.
 | `GET` | `/api/v1/workspaces?limit=50&offset=0` | `200` list of workspaces; a user with none first gets a workspace named `Default` (`is_default: true`) | `422` |
 | `GET` | `/api/v1/workspaces/{workspace_id}` | `200` workspace | `404`, `422` |
 | `PATCH` | `/api/v1/workspaces/{workspace_id}` | `200` workspace | `404`, `409` duplicate name, `422` |
-| `DELETE` | `/api/v1/workspaces/{workspace_id}` | `204` (promotes a new default if needed) | `404`, `409` workspace has captures |
+| `DELETE` | `/api/v1/workspaces/{workspace_id}` | `204` (promotes a new default if needed) | `404`, `409` workspace has captures or is the only workspace |
 
 Create body: `name` (1–150 characters after trimming whitespace) and optional
 `description` (up to 2000 characters). Names are unique per user, ignoring case.
@@ -186,7 +186,7 @@ partial unique index.
 | Create while a default exists | Created with `is_default: false`; the default is unchanged |
 | Delete a non-default workspace | The default is unchanged |
 | Delete the default while other workspaces exist | The oldest remaining workspace (earliest `created_at`, then lowest `id`) becomes the default, in the same transaction |
-| Delete the only workspace | Allowed; the user has no workspace until they create one, which becomes the default |
+| Delete the only workspace | Rejected with `409` ("You cannot delete your only workspace"); a user always keeps at least one |
 
 ### Deleting workspaces with captures
 

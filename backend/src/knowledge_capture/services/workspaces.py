@@ -155,13 +155,26 @@ async def delete_workspace(
     user: AuthenticatedUser,
     workspace_id: UUID,
 ) -> None:
-    """Delete an owned workspace; deleting the default promotes the oldest remaining one."""
+    """Delete an owned workspace; deleting the default promotes the oldest remaining one.
+
+    The user's only workspace cannot be deleted, so they always have somewhere to save.
+    """
     user_id = authenticated_user_id(user)
 
     try:
         async with db.begin():
             await _lock_user_workspaces(db, user_id)
             workspace = await _owned_workspace(db, user_id, workspace_id)
+            has_another = await db.scalar(
+                select(
+                    exists().where(Workspace.owner_user_id == user_id, Workspace.id != workspace.id)
+                )
+            )
+            if not has_another:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="You cannot delete your only workspace",
+                )
             was_default = workspace.is_default
             # Soft-deleted captures are invisible to the user, so they must not keep the
             # workspace alive: purge them (their tag links cascade). Live captures are left

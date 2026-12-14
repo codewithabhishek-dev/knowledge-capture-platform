@@ -24,6 +24,7 @@ export function SidebarWorkspaces({ onCreate }: { onCreate: () => void }) {
   const activeId = useSearchParams().get("workspace");
   const { data, isLoading, error, refetch } = useWorkspaces();
   const [deleting, setDeleting] = useState<Workspace | null>(null);
+  const onlyWorkspace = data?.length === 1;
 
   return (
     <>
@@ -53,7 +54,13 @@ export function SidebarWorkspaces({ onCreate }: { onCreate: () => void }) {
                   </SidebarMenuAction>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent side="right" align="start">
-                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(workspace)}>
+                  {/* The API refuses (409) to delete the only workspace; say so up front. */}
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={onlyWorkspace}
+                    title={onlyWorkspace ? "Your only workspace cannot be deleted" : undefined}
+                    onSelect={() => setDeleting(workspace)}
+                  >
                     <Trash2 aria-hidden="true" />
                     Delete workspace
                   </DropdownMenuItem>
