@@ -541,7 +541,9 @@ async def test_delete_removes_own_empty_workspace(
     client: AsyncClient, sign_in: SignIn, alice: UUID
 ) -> None:
     sign_in(alice)
-    workspace = await _create(client, "Inbox")
+    # Create two workspaces so the "only workspace" delete guard is not triggered.
+    await _create(client, "Inbox")
+    workspace = await _create(client, "Archive")
     url = f"/api/v1/workspaces/{workspace['id']}"
 
     response = await client.delete(url)
