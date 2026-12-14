@@ -1,4 +1,7 @@
+import hashlib
 import logging
+import threading
+import time
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Annotated
@@ -14,6 +17,15 @@ from knowledge_capture.core.config import settings
 
 logger = logging.getLogger(__name__)
 bearer_scheme = HTTPBearer(auto_error=False)
+
+# Supabase validation is a network round trip, and one page load sends many parallel requests
+# with the same token. A verified token is remembered for a short time. 30 s keeps the cost of
+# a revoked or signed-out token being accepted briefly small while removing most Auth calls.
+AUTH_CACHE_TTL_SECONDS = 30
+# Bounds memory; one entry per distinct token seen within the TTL.
+AUTH_CACHE_MAX_ENTRIES = 1000
+_auth_cache: dict[str, tuple[float, "AuthenticatedUser"]] = {}
+_auth_cache_lock = threading.Lock()  # get_current_user runs in the thread pool
 
 
 @dataclass(frozen=True)
@@ -31,6 +43,38 @@ def get_supabase_client() -> Client | None:
     return create_client(settings.SUPABASE_URL, settings.SUPABASE_PUBLISHABLE_KEY)
 
 
+def clear_auth_cache() -> None:
+    with _auth_cache_lock:
+        _auth_cache.clear()
+
+
+def _cache_key(token: str) -> str:
+    # Hashed so raw tokens are never kept as dictionary keys.
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _cached_user(key: str) -> "AuthenticatedUser | None":
+    with _auth_cache_lock:
+        entry = _auth_cache.get(key)
+        if entry is None:
+            return None
+        if entry[0] <= time.monotonic():
+            del _auth_cache[key]
+            return None
+        return entry[1]
+
+
+def _remember_user(key: str, user: "AuthenticatedUser") -> None:
+    now = time.monotonic()
+    with _auth_cache_lock:
+        if len(_auth_cache) >= AUTH_CACHE_MAX_ENTRIES:
+            for stale in [k for k, (expires, _) in _auth_cache.items() if expires <= now]:
+                del _auth_cache[stale]
+            if len(_auth_cache) >= AUTH_CACHE_MAX_ENTRIES:
+                del _auth_cache[next(iter(_auth_cache))]  # oldest entry
+        _auth_cache[key] = (now + AUTH_CACHE_TTL_SECONDS, user)
+
+
 def get_current_user(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
@@ -45,6 +89,10 @@ def get_current_user(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Supabase Auth is not configured",
         )
+
+    cache_key = _cache_key(credentials.credentials)
+    if (cached := _cached_user(cache_key)) is not None:
+        return cached
 
     try:
         response = supabase_client.auth.get_user(credentials.credentials)
@@ -74,7 +122,9 @@ def get_current_user(
     if response is None or response.user is None:
         raise _unauthorized()
 
-    return AuthenticatedUser(id=response.user.id, email=response.user.email)
+    user = AuthenticatedUser(id=response.user.id, email=response.user.email)
+    _remember_user(cache_key, user)
+    return user
 
 
 def _unauthorized() -> HTTPException:

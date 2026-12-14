@@ -120,3 +120,24 @@ def test_missing_token_returns_unauthorized() -> None:
 
     assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
     assert exc_info.value.headers == {"WWW-Authenticate": "Bearer"}
+
+
+def test_a_verified_token_is_not_sent_to_supabase_again(supabase_client: Mock) -> None:
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="valid-token")
+
+    first = get_current_user(credentials, supabase_client)
+    second = get_current_user(credentials, supabase_client)
+
+    assert first == second
+    supabase_client.auth.get_user.assert_called_once_with("valid-token")
+
+
+def test_a_rejected_token_is_never_cached(supabase_client: Mock) -> None:
+    supabase_client.auth.get_user.side_effect = AuthApiError("Invalid token", 401, None)
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="bad-token")
+
+    for _ in range(2):
+        with pytest.raises(HTTPException):
+            get_current_user(credentials, supabase_client)
+
+    assert supabase_client.auth.get_user.call_count == 2

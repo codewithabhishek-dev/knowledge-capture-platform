@@ -193,6 +193,13 @@ class Capture(Base):
             postgresql_where=text("deleted_at IS NULL"),
         ),
         Index(
+            "idx_captures_user_created",
+            "user_id",
+            text("created_at DESC"),
+            text("id DESC"),
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
             "idx_captures_user_url",
             "user_id",
             "source_url_normalized",

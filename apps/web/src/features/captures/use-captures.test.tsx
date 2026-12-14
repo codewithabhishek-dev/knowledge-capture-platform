@@ -192,3 +192,15 @@ describe("mutations", () => {
     expect(client.getQueryData(captureKeys.tags("c1"))).toEqual(tags);
   });
 });
+
+describe("tags delivered with the list", () => {
+  it("fills the tags cache so cards make no per-capture request", async () => {
+    const tags = [{ id: "t1", name: "Read", created_at: "2026-01-01T00:00:00Z" }];
+    apiRequest.mockResolvedValue([{ id: "c1", title: "T", tags }]);
+    const { wrapper, client } = setup();
+    const { result } = renderHook(() => useCaptures(EMPTY_FILTERS), { wrapper });
+    await waitFor(() => expect(result.current.data).toHaveLength(1));
+
+    expect(client.getQueryData(["captures", "tags", "c1"])).toEqual(tags);
+  });
+});

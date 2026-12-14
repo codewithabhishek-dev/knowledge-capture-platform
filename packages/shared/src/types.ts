@@ -41,6 +41,11 @@ export interface Capture {
   updated_at: string;
 }
 
+/** Mirrors the backend `CaptureListItem` schema: a capture in `GET /api/v1/captures`, with its tags. */
+export interface CaptureListItem extends Capture {
+  tags: Tag[];
+}
+
 /** Mirrors the backend `CaptureSummary` schema (`GET /api/v1/captures/summary`). */
 export interface CaptureSummary {
   total: number;

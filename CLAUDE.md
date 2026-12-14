@@ -243,8 +243,8 @@ exceptions silently.
 pydantic-settings, case-sensitive, unknown variables ignored). The module-level
 `settings` object is built once at import time from the process environment
 and `.env` in the working directory (`backend/.env` when run from `backend/`).
-Changing environment variables after import has no effect. `RELOAD` also
-drives SQLAlchemy `echo`.
+Changing environment variables after import has no effect. SQLAlchemy `echo` is
+always off (it used to follow `RELOAD` and slowed every request).
 
 **Logging.** No logging is configured yet. If you add it, use stdlib
 `logging`, and never log tokens, authorization codes, PKCE verifiers, keys,
@@ -341,9 +341,8 @@ drives SQLAlchemy `echo`.
   least-used slot), via `useTagColorIndex`; no storage. Up to 12 tags are all different,
   then colours are shared evenly. The 12 palette entries in `globals.css` must match
   `TAG_PALETTE_SIZE`.
-- **Cost:** the list API returns no tags, so every capture card calls
-  `GET /captures/{id}/tags` (cached, shared with the detail view): up to 25 extra small
-  requests per page. A tags field on the list response would remove them.
+- **Tags in the list:** `GET /captures` returns each capture's `tags`; `useCaptures` writes them
+  into the `["captures","tags",id]` cache, so cards make no per-capture request.
 - Gaps: no per-tag capture counts; only the first 100 tags are loaded; no inline tag creation in the dialog.
 
 ### Capture frontend (`apps/web/src/features/captures/`)
@@ -385,8 +384,7 @@ search params). Master-detail layout: list left, reading pane right; below
   204 resolves to `undefined`.
 - **Content is always rendered as text** (`whitespace-pre-wrap`), whatever the
   `content_format`. Never render capture HTML.
-- **Known backend gaps:** list items carry no tags (tags are fetched per open
-  capture, not in the list), no total count (pagination is Previous/Next, "Next"
+- **Known backend gaps:** no total count (pagination is Previous/Next, "Next"
   is enabled when a full page came back), no source-domain filter.
 - **Theme and design:** tokens live in `globals.css` (`:root` = light, `.dark`).
   `--muted`/`--secondary`/`--accent` are the shadcn surface tokens; the landing
@@ -433,7 +431,7 @@ search params). Master-detail layout: list left, reading pane right; below
 
 ## 8. Database and authentication
 
-**Tables** (Alembic head `b1962f7d4a31`)
+**Tables** (Alembic head `d3a7c5e91b24`; the newest migration, `idx_captures_user_created`, is not applied anywhere yet)
 - `users`: app profile. Primary key = foreign key to `auth.users.id`
   (cascade). Created lazily (`INSERT … ON CONFLICT DO NOTHING`) during
   extension authorization and on a user's first workspace or tag create.
@@ -452,7 +450,9 @@ search params). Master-detail layout: list left, reading pane right; below
 **Website auth.** Supabase Auth handles sign-in in the browser.
 `core/security.get_current_user` validates the bearer token by calling
 Supabase `auth.get_user` with the **publishable key** (not the service role).
-An invalid token returns 401; an unavailable Supabase returns 503.
+An invalid token returns 401; an unavailable Supabase returns 503. A verified token is
+cached in memory for 30 s (`AUTH_CACHE_TTL_SECONDS`), so a signed-out token can still be
+accepted for up to 30 s; failures are never cached.
 
 **Extension auth** (implemented in `services/extension_auth.py`; the flow is in
 `docs/auth-flow.md` and the contract in `docs/api-contract.md`)

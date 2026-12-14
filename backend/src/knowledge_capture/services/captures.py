@@ -23,6 +23,7 @@ from knowledge_capture.models.captures import Capture
 from knowledge_capture.models.tag import Tag
 from knowledge_capture.schemas.capture import (
     CaptureCreateRequest,
+    CaptureListItem,
     CaptureListQuery,
     CaptureResponse,
     CaptureSummary,
@@ -30,6 +31,7 @@ from knowledge_capture.schemas.capture import (
     WorkspaceCaptureCount,
     check_source_url_rules,
 )
+from knowledge_capture.schemas.tag import TagResponse
 from knowledge_capture.services.tags import tag_not_found
 from knowledge_capture.services.users import authenticated_user_id
 from knowledge_capture.services.workspaces import (
@@ -148,7 +150,7 @@ async def list_captures(
     db: AsyncSession,
     user: AuthenticatedUser,
     query: CaptureListQuery,
-) -> list[CaptureResponse]:
+) -> list[CaptureListItem]:
     """Search and filter the user's live captures; every given filter must match."""
     user_id = authenticated_user_id(user)
     statement = select(Capture).where(Capture.user_id == user_id, Capture.deleted_at.is_(None))
@@ -187,11 +189,36 @@ async def list_captures(
         if query.sort == "relevance":
             order_by = [func.ts_rank(Capture.search_vector, ts_query).desc(), *order_by]
 
-    # One query, no relationships loaded. id breaks ties so pages stay stable.
-    captures = await db.scalars(
-        statement.order_by(*order_by).limit(query.limit).offset(query.offset)
+    # id breaks ties so pages stay stable.
+    captures = list(
+        await db.scalars(statement.order_by(*order_by).limit(query.limit).offset(query.offset))
     )
-    return [CaptureResponse.model_validate(capture) for capture in captures]
+    tags_by_capture = await _tags_by_capture(db, user_id, [capture.id for capture in captures])
+    return [
+        CaptureListItem(
+            **CaptureResponse.model_validate(capture).model_dump(),
+            tags=tags_by_capture.get(capture.id, []),
+        )
+        for capture in captures
+    ]
+
+
+async def _tags_by_capture(
+    db: AsyncSession, user_id: UUID, capture_ids: list[UUID]
+) -> dict[UUID, list[TagResponse]]:
+    """The tags of many captures in one query (same ordering as the tag list)."""
+    if not capture_ids:
+        return {}
+    rows = await db.execute(
+        select(CaptureTag.capture_id, Tag)
+        .join(Tag, (Tag.id == CaptureTag.tag_id) & (Tag.user_id == CaptureTag.user_id))
+        .where(CaptureTag.capture_id.in_(capture_ids), CaptureTag.user_id == user_id)
+        .order_by(func.lower(Tag.name), Tag.id)
+    )
+    tags: dict[UUID, list[TagResponse]] = {}
+    for capture_id, tag in rows:
+        tags.setdefault(capture_id, []).append(TagResponse.model_validate(tag))
+    return tags
 
 
 async def get_capture(

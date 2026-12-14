@@ -308,7 +308,8 @@ applies after search and filters.
 Example: `GET /api/v1/captures?q=FastAPI&workspace_id=<uuid>&tag_ids=<uuid>&capture_type=selection&created_from=2026-01-01T00:00:00Z&sort=relevance`
 returns the user's selection captures in that workspace that carry that tag,
 were created on or after 1 January 2026, and match `FastAPI`, best match first.
-Each item is a capture (see below); tags are not included.
+Each item is a capture (see below) plus `tags`: the capture's tags (same shape and order as
+`GET /captures/{id}/tags`), fetched in one extra query for the whole page.
 
 ### `GET /api/v1/captures/summary`
 

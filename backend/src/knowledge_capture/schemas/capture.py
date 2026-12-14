@@ -15,6 +15,8 @@ from pydantic import (
     model_validator,
 )
 
+from knowledge_capture.schemas.tag import TagResponse
+
 # Values mirror ck_captures_capture_type / ck_captures_content_format.
 CaptureType = Literal["page", "selection", "note"]
 ContentFormat = Literal["text", "markdown", "html"]
@@ -142,6 +144,12 @@ class CaptureResponse(BaseModel):
     captured_at: datetime
     created_at: datetime
     updated_at: datetime
+
+
+class CaptureListItem(CaptureResponse):
+    """A capture in a list, with its tags, so clients need no request per capture."""
+
+    tags: list[TagResponse]
 
 
 CaptureSort = Literal["created_desc", "created_asc", "updated_desc", "relevance"]

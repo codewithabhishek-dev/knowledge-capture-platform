@@ -24,7 +24,10 @@ export function useCreateWorkspace() {
   return useMutation({
     mutationFn: (input: CreateWorkspaceInput) =>
       apiRequest<Workspace>("/workspaces", { method: "POST", body: input }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: workspacesKey }),
+    onSuccess: () => {
+      // Background refetch; not awaited so the dialog does not wait for it.
+      void queryClient.invalidateQueries({ queryKey: workspacesKey });
+    },
   });
 }
 
@@ -34,7 +37,10 @@ export function useDeleteWorkspace() {
   return useMutation({
     mutationFn: (id: string) => apiRequest<void>(`/workspaces/${id}`, { method: "DELETE" }),
     // Deleting the default promotes another workspace, so refetch rather than patch the list.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: workspacesKey }),
+    onSuccess: () => {
+      // Background refetch; not awaited so the dialog does not wait for it.
+      void queryClient.invalidateQueries({ queryKey: workspacesKey });
+    },
   });
 }
 
@@ -50,6 +56,9 @@ export function useUpdateWorkspace() {
   return useMutation({
     mutationFn: ({ id, ...body }: UpdateWorkspaceInput) =>
       apiRequest<Workspace>(`/workspaces/${id}`, { method: "PATCH", body }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: workspacesKey }),
+    onSuccess: () => {
+      // Background refetch; not awaited so the dialog does not wait for it.
+      void queryClient.invalidateQueries({ queryKey: workspacesKey });
+    },
   });
 }
