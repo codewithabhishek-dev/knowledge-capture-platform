@@ -29,6 +29,9 @@ UNIQUE_NAME_CONSTRAINT = "uq_workspaces_owner_name_ci"
 ONE_DEFAULT_CONSTRAINT = "uq_workspaces_one_default"
 CAPTURES_WORKSPACE_CONSTRAINT = "fk_captures_workspace_owner"
 
+# Name of the workspace created for a user who has none, so saving never needs setup first.
+DEFAULT_WORKSPACE_NAME = "Default"
+
 
 async def create_workspace(
     db: AsyncSession,
@@ -68,7 +71,24 @@ async def list_workspaces(
     limit: int,
     offset: int,
 ) -> list[WorkspaceResponse]:
+    """A page of the user's workspaces; a user with none gets a default one first.
+
+    The website and the browser extension both read this list before saving, so creating the
+    default here means a new user (or one who never opened the website) can save at once.
+    """
     user_id = authenticated_user_id(user)
+    page = await _workspace_page(db, user_id, limit, offset)
+    if not page and offset == 0:
+        # End the read transaction that the query above started: the create owns its own.
+        await db.rollback()
+        await _ensure_default_workspace(db, user_id)
+        page = await _workspace_page(db, user_id, limit, offset)
+    return [WorkspaceResponse.model_validate(workspace) for workspace in page]
+
+
+async def _workspace_page(
+    db: AsyncSession, user_id: UUID, limit: int, offset: int
+) -> list[Workspace]:
     workspaces = await db.scalars(
         select(Workspace)
         .where(Workspace.owner_user_id == user_id)
@@ -77,7 +97,21 @@ async def list_workspaces(
         .limit(limit)
         .offset(offset)
     )
-    return [WorkspaceResponse.model_validate(workspace) for workspace in workspaces]
+    return list(workspaces)
+
+
+async def _ensure_default_workspace(db: AsyncSession, user_id: UUID) -> None:
+    """Create the user's default workspace unless one appeared meanwhile.
+
+    Concurrent first requests (website and extension) serialize on the user lock, and the
+    second finds the workspace the first created.
+    """
+    async with db.begin():
+        await ensure_user_row(db, user_id)
+        await _lock_user_workspaces(db, user_id)
+        has_any = await db.scalar(select(exists().where(Workspace.owner_user_id == user_id)))
+        if not has_any:
+            db.add(Workspace(owner_user_id=user_id, name=DEFAULT_WORKSPACE_NAME, is_default=True))
 
 
 async def get_workspace(

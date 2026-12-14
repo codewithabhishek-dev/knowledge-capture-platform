@@ -46,3 +46,23 @@ export async function signUpWithEmail(values: FormValues): Promise<AuthResult> {
     return { status: "error", message: SERVICE_UNREACHABLE };
   }
 }
+
+/**
+ * Starts Google sign-in. Success means the browser is being sent to Google (the page unloads);
+ * the session is created later by /auth/callback. New Google users get their Supabase account
+ * on first sign-in, so sign-in and sign-up share this one call.
+ */
+export async function signInWithGoogle(nextPath: string): Promise<AuthResult> {
+  try {
+    const callback = new URL("/auth/callback", window.location.origin);
+    // The callback sends the user on to `next` (the dashboard, or the extension consent page).
+    callback.searchParams.set("next", nextPath);
+    const { error } = await createSupabaseBrowserClient().auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: callback.toString() },
+    });
+    return error ? { status: "error", message: error.message } : { status: "success" };
+  } catch {
+    return { status: "error", message: SERVICE_UNREACHABLE };
+  }
+}

@@ -390,15 +390,26 @@ async def test_list_returns_only_the_signed_in_users_workspaces(
     assert {workspace["id"] for workspace in response.json()} == alice_ids
 
 
-async def test_list_is_empty_for_a_new_user(
+async def test_list_creates_a_default_workspace_for_a_new_user(
     client: AsyncClient, sign_in: SignIn, alice: UUID
 ) -> None:
     sign_in(alice)
 
-    response = await client.get("/api/v1/workspaces")
+    first = await client.get("/api/v1/workspaces")
+    second = await client.get("/api/v1/workspaces")
 
-    assert response.status_code == 200
-    assert response.json() == []
+    assert first.status_code == 200
+    assert [(w["name"], w["is_default"]) for w in first.json()] == [("Default", True)]
+    # Repeating the request does not create another one.
+    assert second.json() == first.json()
+
+
+async def test_a_later_page_of_an_empty_list_creates_nothing(
+    client: AsyncClient, sign_in: SignIn, alice: UUID
+) -> None:
+    sign_in(alice)
+
+    assert (await client.get("/api/v1/workspaces?offset=5")).json() == []
 
 
 async def test_list_pages_are_disjoint_and_complete(
@@ -673,7 +684,11 @@ async def test_deleting_the_only_workspace_then_creating_one_makes_it_default(
     only = await _create(client, "Only")
 
     assert (await client.delete(f"/api/v1/workspaces/{only['id']}")).status_code == 204
-    assert (await client.get("/api/v1/workspaces")).json() == []
+    # A user with no workspace gets a default one back when listing.
+    assert [w["name"] for w in (await client.get("/api/v1/workspaces")).json()] == ["Default"]
+    assert (
+        await client.delete(f"/api/v1/workspaces/{(await _default_ids(client))[0]}")
+    ).status_code == 204
 
     assert (await _create(client, "Next"))["is_default"] is True
 

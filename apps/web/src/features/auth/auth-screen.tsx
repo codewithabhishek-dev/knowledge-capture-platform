@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
 import { safeInternalPath } from "@/lib/auth-navigation";
 import { handleTabListKeyDown } from "@/lib/tab-navigation";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
+import { Separator } from "@/components/ui/separator";
 import {
   AUTH_MODE_ORDER,
   AUTH_MODES,
@@ -13,10 +16,12 @@ import {
 } from "@/features/auth/auth-config";
 import {
   signInWithEmail,
+  signInWithGoogle,
   signUpWithEmail,
   type AuthResult,
 } from "@/features/auth/auth-actions";
 import { AuthForm } from "@/features/auth/auth-form";
+import { GoogleAuthButton } from "@/features/auth/google-auth-button";
 import type { FormValues } from "@/features/auth/validation";
 import { AuthPoster } from "@/features/auth/auth-poster";
 
@@ -31,6 +36,19 @@ export function AuthScreen() {
   const config = AUTH_MODES[mode];
   // From lg up the poster is a real column; below it, a decorative background (not focusable or announced).
   const posterIsColumn = useMediaQuery("(min-width: 1024px)");
+
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  async function handleGoogle() {
+    if (googleLoading) return;
+    setGoogleLoading(true);
+    const result = await signInWithGoogle(nextPath);
+    // On success the browser is leaving for Google, so the button stays busy until it unloads.
+    if (result.status === "error") {
+      setGoogleLoading(false);
+      toast.error(result.message);
+    }
+  }
 
   function switchMode(next: AuthMode) {
     if (next === mode) return;
@@ -111,7 +129,14 @@ export function AuthScreen() {
               </p>
             )}
 
-            <AuthForm mode={mode} onSubmit={handleSubmit} />
+            <GoogleAuthButton loading={googleLoading} onClick={() => void handleGoogle()} />
+            <div className="my-5 flex items-center gap-3" role="separator" aria-label="or">
+              <Separator className="flex-1" />
+              <span aria-hidden className="text-xs font-medium text-muted-foreground">OR</span>
+              <Separator className="flex-1" />
+            </div>
+
+            <AuthForm mode={mode} disabled={googleLoading} onSubmit={handleSubmit} />
           </div>
 
           <p className="mt-8 text-center text-sm text-muted-foreground">
