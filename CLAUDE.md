@@ -435,7 +435,8 @@ search params). Master-detail layout: list left, reading pane right; below
 - `users`: app profile. Primary key = foreign key to `auth.users.id`
   (cascade). Created lazily (`INSERT … ON CONFLICT DO NOTHING`) during
   extension authorization and on a user's first workspace or tag create.
-- `workspaces`: `owner_user_id`. Case-insensitive unique name per owner, and at
+- `workspaces`: `owner_user_id`. `GET /workspaces` creates a "Default" workspace (and the `users` row) when the
+  user has none, so website and extension can save without setup; it is the one read that writes. Case-insensitive unique name per owner, and at
   most one default workspace per owner.
 - `captures`: owned by `user_id`, belongs to a workspace of the same owner
   (composite foreign key). Optional `extension_session_id` (same owner), soft

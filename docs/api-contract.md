@@ -160,7 +160,7 @@ returns the same `404` as one that does not exist.
 | Method | Path | Success | Errors |
 | --- | --- | --- | --- |
 | `POST` | `/api/v1/workspaces` | `201` workspace | `409` duplicate name, `422` |
-| `GET` | `/api/v1/workspaces?limit=50&offset=0` | `200` list of workspaces | `422` |
+| `GET` | `/api/v1/workspaces?limit=50&offset=0` | `200` list of workspaces; a user with none first gets a workspace named `Default` (`is_default: true`) | `422` |
 | `GET` | `/api/v1/workspaces/{workspace_id}` | `200` workspace | `404`, `422` |
 | `PATCH` | `/api/v1/workspaces/{workspace_id}` | `200` workspace | `404`, `409` duplicate name, `422` |
 | `DELETE` | `/api/v1/workspaces/{workspace_id}` | `204` (promotes a new default if needed) | `404`, `409` workspace has captures |

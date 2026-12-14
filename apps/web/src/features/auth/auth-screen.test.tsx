@@ -11,8 +11,12 @@ const mocks = vi.hoisted(() => ({
     onAuthStateChange: vi.fn(),
     signInWithPassword: vi.fn(),
     signUp: vi.fn(),
+    signInWithOAuth: vi.fn(),
   },
+  toastError: vi.fn(),
 }));
+
+vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => mocks.router,
@@ -37,6 +41,9 @@ beforeEach(() => {
   mocks.auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
   mocks.auth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
   mocks.auth.signInWithPassword.mockResolvedValue({ error: null });
+  mocks.auth.signInWithOAuth.mockReset();
+  mocks.auth.signInWithOAuth.mockResolvedValue({ error: null });
+  mocks.toastError.mockReset();
 });
 
 afterEach(() => {
@@ -104,9 +111,48 @@ describe("AuthScreen", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/invalid login credentials/i);
   });
 
-  it("offers no social login buttons", async () => {
+  it("offers Google as the only social login", async () => {
     render(<AuthScreen />);
     await screen.findByLabelText("Email");
-    expect(screen.queryByRole("button", { name: /google|github/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /github/i })).toBeNull();
+  });
+
+  describe("Continue with Google", () => {
+    it.each(["/auth/login", "/auth/register"])("starts Google sign-in on %s", async (path) => {
+      mocks.pathname = path;
+      render(<AuthScreen />);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Continue with Google" }));
+
+      await waitFor(() => expect(mocks.auth.signInWithOAuth).toHaveBeenCalledTimes(1));
+      expect(mocks.auth.signInWithOAuth).toHaveBeenCalledWith({
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}/auth/callback?next=%2Fapp` },
+      });
+      expect(screen.getByText("OR")).toBeTruthy();
+    });
+
+    it("ignores repeated clicks while the redirect to Google is starting", async () => {
+      render(<AuthScreen />);
+      const button = await screen.findByRole("button", { name: "Continue with Google" });
+
+      fireEvent.click(button);
+      fireEvent.click(button);
+
+      await waitFor(() => expect(mocks.auth.signInWithOAuth).toHaveBeenCalledTimes(1));
+      expect((button as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it("shows a toast and re-enables the button when Google sign-in cannot start", async () => {
+      mocks.auth.signInWithOAuth.mockResolvedValue({ error: { message: "Provider is not enabled" } });
+      render(<AuthScreen />);
+      const button = await screen.findByRole("button", { name: "Continue with Google" });
+
+      fireEvent.click(button);
+
+      await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("Provider is not enabled"));
+      expect((button as HTMLButtonElement).disabled).toBe(false);
+    });
   });
 });

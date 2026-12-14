@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { Toaster } from "@/components/ui/sonner";
 import { AuthScreen } from "@/features/auth/auth-screen";
 
 // The sign-in and create-account screen lives here, not in the two pages, so it stays mounted
@@ -11,6 +12,7 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
         <AuthScreen />
       </Suspense>
       {children}
+      <Toaster />
     </>
   );
 }

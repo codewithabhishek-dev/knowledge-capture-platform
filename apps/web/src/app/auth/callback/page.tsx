@@ -6,6 +6,27 @@ import Link from "next/link";
 import { safeInternalPath } from "@/lib/auth-navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
+// One attempt per code. A code works once, and React Strict Mode runs effects twice in
+// development, so a second attempt would fail and show a false "expired" message.
+const signIns = new Map<string, Promise<boolean>>();
+
+function completeSignIn(code: string): Promise<boolean> {
+  let attempt = signIns.get(code);
+  if (!attempt) {
+    attempt = (async () => {
+      const { auth } = createSupabaseBrowserClient();
+      // The Supabase client exchanges the code in the URL itself when it starts, which uses up
+      // the PKCE verifier. Wait for that and only exchange here if it did not create a session.
+      const { data } = await auth.getSession();
+      if (data.session) return true;
+      const { error } = await auth.exchangeCodeForSession(code);
+      return !error;
+    })();
+    signIns.set(code, attempt);
+  }
+  return attempt;
+}
+
 export default function AuthCallbackPage() {
   return (
     <Suspense fallback={<CallbackStatus />}>
@@ -18,18 +39,23 @@ function AuthCallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const code = searchParams.get("code");
+  // Set by Supabase when the provider refuses, e.g. the user cancelled on Google's screen.
+  const providerError = searchParams.has("error") || searchParams.has("error_description");
   const next = safeInternalPath(searchParams.get("next"));
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
+    if (providerError) {
+      router.replace("/auth/login?error=oauth");
+      return () => { active = false; };
+    }
     if (!code) return () => { active = false; };
 
-    createSupabaseBrowserClient().auth
-      .exchangeCodeForSession(code)
-      .then(({ error: exchangeError }) => {
+    completeSignIn(code)
+      .then((signedIn) => {
         if (!active) return;
-        if (exchangeError) {
+        if (!signedIn) {
           setError("This sign-in link is invalid or has expired. Request a new one and try again.");
           return;
         }
@@ -42,7 +68,7 @@ function AuthCallbackContent() {
     return () => {
       active = false;
     };
-  }, [code, next, router]);
+  }, [code, next, providerError, router]);
 
   const displayError = error || (!code ? "The sign-in link is missing its verification code." : "");
 
