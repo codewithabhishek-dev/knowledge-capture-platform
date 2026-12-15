@@ -47,7 +47,11 @@ function AuthCallbackContent() {
   useEffect(() => {
     let active = true;
     if (providerError) {
-      router.replace("/auth/login?error=oauth");
+      // Keep `next`, so cancelling Google while connecting the extension does not lose that request.
+      const rawNext = searchParams.get("next");
+      router.replace(
+        rawNext ? `/auth/login?error=oauth&next=${encodeURIComponent(next)}` : "/auth/login?error=oauth",
+      );
       return () => { active = false; };
     }
     if (!code) return () => { active = false; };
@@ -68,7 +72,7 @@ function AuthCallbackContent() {
     return () => {
       active = false;
     };
-  }, [code, next, providerError, router]);
+  }, [code, next, providerError, router, searchParams]);
 
   const displayError = error || (!code ? "The sign-in link is missing its verification code." : "");
 

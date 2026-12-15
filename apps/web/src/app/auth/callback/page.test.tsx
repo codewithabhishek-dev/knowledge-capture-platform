@@ -53,6 +53,18 @@ describe("auth callback", () => {
     expect(mocks.exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
+  it("keeps the next path when the provider refuses", async () => {
+    const next = "/auth/extension?client_id=abc&state=xyz";
+    mocks.query = `error=access_denied&next=${encodeURIComponent(next)}`;
+    render(<AuthCallbackPage />);
+
+    await waitFor(() =>
+      expect(mocks.router.replace).toHaveBeenCalledWith(
+        `/auth/login?error=oauth&next=${encodeURIComponent(next)}`,
+      ),
+    );
+  });
+
   it("does not exchange the code again when the client already created the session", async () => {
     mocks.query = "code=abc3";
     mocks.getSession.mockResolvedValue({ data: { session: { access_token: "t" } } });
