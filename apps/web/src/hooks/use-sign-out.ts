@@ -6,6 +6,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { apiRequest } from "@/lib/api-request";
 import { EXTENSION_CONNECTED_FLAG } from "@/features/extension/connection-flag";
 import { setLocalFlag } from "@/hooks/use-local-flag";
+import { clearSnapshots } from "@/lib/query-snapshot";
 
 export function useSignOut() {
   const router = useRouter();
@@ -31,6 +32,7 @@ export function useSignOut() {
         setError("We could not sign you out. Please try again.");
         return;
       }
+      clearSnapshots();
       router.replace("/");
     } catch {
       setError("We could not reach the sign-in service. Please try again.");
