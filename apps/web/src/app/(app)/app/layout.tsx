@@ -25,7 +25,7 @@ export default function AppLayout({
   if (!user) return null;
 
   return (
-    <QueryProvider>
+    <QueryProvider userId={user.id}>
       <DashboardLayout user={user} onSignOut={signOut} signingOut={signingOut} signOutError={error}>
         {children}
       </DashboardLayout>
