@@ -33,7 +33,8 @@ type ExtensionSession = {
   scope: string;
 };
 
-let refreshInProgress: Promise<StoredTokens> | null = null;
+// Serializes token refreshes (see refreshAccessToken).
+let refreshQueue: Promise<void> = Promise.resolve();
 let connectInProgress: Promise<void> | null = null;
 
 /**
@@ -199,25 +200,42 @@ async function fetchSession(tokens: StoredTokens): Promise<Response> {
   });
 }
 
-async function refreshAccessToken(tokens: StoredTokens): Promise<StoredTokens> {
-  if (!refreshInProgress) {
-    refreshInProgress = postJson<TokenResponse>("/extension/refresh", {
+/**
+ * Refreshes the tokens, one refresh at a time. Refresh tokens rotate and reusing a used one
+ * revokes the whole session, so a caller must never send a refresh token that another caller
+ * already rotated. Each refresh therefore re-reads storage once it holds the turn: if the stored
+ * refresh token is no longer the one the caller saw, someone else already refreshed and their
+ * result is used instead of sending the old token again.
+ */
+function refreshAccessToken(seen: StoredTokens): Promise<StoredTokens> {
+  const turn = refreshQueue.then(() => refreshOnce(seen));
+  // The queue must keep running after a failed refresh; each caller still gets its own error.
+  refreshQueue = turn.then(
+    () => undefined,
+    () => undefined,
+  );
+  return turn;
+}
+
+async function refreshOnce(seen: StoredTokens): Promise<StoredTokens> {
+  const current = await readTokens();
+  // Cleared meanwhile (disconnect, or a rejected refresh): there is nothing left to refresh.
+  if (!current) throw new ApiResponseError(401);
+  if (current.refreshToken !== seen.refreshToken) return current;
+
+  try {
+    const response = await postJson<TokenResponse>("/extension/refresh", {
       grant_type: "refresh_token",
-      refresh_token: tokens.refreshToken,
-      client_id: tokens.clientId,
-    })
-      .then((response) => storeTokens(response, tokens.clientId))
-      .catch(async (error: unknown) => {
-        if (error instanceof ApiResponseError && [400, 401].includes(error.status)) {
-          await clearTokens();
-        }
-        throw error;
-      })
-      .finally(() => {
-        refreshInProgress = null;
-      });
+      refresh_token: current.refreshToken,
+      client_id: current.clientId,
+    });
+    return await storeTokens(response, current.clientId);
+  } catch (error) {
+    if (error instanceof ApiResponseError && [400, 401].includes(error.status)) {
+      await clearTokens();
+    }
+    throw error;
   }
-  return refreshInProgress;
 }
 
 async function refreshIfPossible(tokens: StoredTokens): Promise<StoredTokens | null> {
