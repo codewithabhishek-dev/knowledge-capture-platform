@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-query";
 import type { Capture, CaptureContentFormat, CaptureListItem, CaptureSummary, CaptureType, Tag } from "@knowledge-capture/shared";
 import { captureListPath, type CaptureFilters } from "@/features/captures/capture-query";
+import { toast } from "sonner";
 import { apiRequest } from "@/lib/api-request";
 
 // ["captures", "list" | "detail" | "tags" | "search", ...]. Invalidating a list also covers
@@ -114,11 +115,65 @@ export function useCreateCapture() {
 export function useUpdateCapture(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (changes: Partial<CaptureInput> & { is_favorite?: boolean }) =>
+    mutationFn: (changes: Partial<CaptureInput>) =>
       apiRequest<Capture>(`/captures/${id}`, { method: "PATCH", body: changes }),
     onSuccess: (capture) => {
       // The PATCH response is the full capture, so the detail view updates without a refetch.
       queryClient.setQueryData(captureKeys.detail(id), capture);
+      invalidateLists(queryClient);
+    },
+  });
+}
+
+type ListSnapshot = [readonly unknown[], CaptureListItem[] | undefined][];
+
+/**
+ * Stars or un-stars a capture. The heart changes at once (optimistic): the detail and every cached
+ * list are edited before the request is sent, and put back if it fails. In a list filtered to
+ * favorites (`filters.isFavorite`), an un-starred capture leaves immediately.
+ */
+export function useSetCaptureFavorite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ capture, isFavorite }: { capture: Capture; isFavorite: boolean }) =>
+      apiRequest<Capture>(`/captures/${capture.id}`, { method: "PATCH", body: { is_favorite: isFavorite } }),
+    onMutate: async ({ capture, isFavorite }) => {
+      // A refetch that is already running would overwrite the optimistic value with old data.
+      await queryClient.cancelQueries({ queryKey: ["captures", "list"] });
+      await queryClient.cancelQueries({ queryKey: captureKeys.detail(capture.id) });
+
+      const previousDetail = queryClient.getQueryData<Capture>(captureKeys.detail(capture.id));
+      const previousLists: ListSnapshot = queryClient.getQueriesData<CaptureListItem[]>({
+        queryKey: ["captures", "list"],
+      });
+
+      // Seeded from the capture on screen, which may only be a list row (no detail cached yet).
+      queryClient.setQueryData<Capture>(captureKeys.detail(capture.id), {
+        ...(previousDetail ?? capture),
+        is_favorite: isFavorite,
+      });
+      for (const [key, list] of previousLists) {
+        if (!list) continue;
+        const onlyFavorites = (key[2] as CaptureFilters | undefined)?.isFavorite === true;
+        queryClient.setQueryData<CaptureListItem[]>(
+          key,
+          !isFavorite && onlyFavorites
+            ? list.filter((c) => c.id !== capture.id)
+            : list.map((c) => (c.id === capture.id ? { ...c, is_favorite: isFavorite } : c)),
+        );
+      }
+      return { previousDetail, previousLists, captureId: capture.id };
+    },
+    onError: (error, _vars, context) => {
+      if (context) {
+        queryClient.setQueryData(captureKeys.detail(context.captureId), context.previousDetail);
+        for (const [key, list] of context.previousLists) queryClient.setQueryData(key, list);
+      }
+      toast.error(error.message);
+    },
+    onSuccess: (capture) => {
+      queryClient.setQueryData(captureKeys.detail(capture.id), capture);
+      // Brings in a newly starred capture that no cached favorites list had yet.
       invalidateLists(queryClient);
     },
   });

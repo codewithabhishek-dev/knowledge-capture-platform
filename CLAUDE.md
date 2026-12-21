@@ -346,8 +346,9 @@ always off (it used to follow `RELOAD` and slowed every request).
   `PATCH /tags/{id}` `{is_favorite}` (`useSetTagFavorite`). The star button on `/app/tags` toggles it;
   `favouritesFirst` pins favourites first there and in the sidebar Tags list.
 - **Favorite captures:** `captures.is_favorite` (migration `f1c9a3e7d204`, not applied anywhere yet) is set
-  with `PATCH /captures/{id}` `{is_favorite}` through `useUpdateCapture` (heart button in `CaptureDetail`;
-  red when set). `/app/favorites` (sidebar "Favorites") is `<CapturesView favoritesOnly />`: the normal
+  with `PATCH /captures/{id}` `{is_favorite}` through `useSetCaptureFavorite` (heart button in `CaptureDetail`;
+  red when set; optimistic: caches change at once and roll back on error; removing a favorite on
+  `/app/favorites` also closes the open detail). `/app/favorites` (sidebar "Favorites") is `<CapturesView favoritesOnly />`: the normal
   capture browser with `filters.isFavorite` (never in the URL) sent as `is_favorite=true`. A starring
   PATCH keeps `updated_at`.
 - Gaps: no per-tag capture counts; only the first 100 tags are loaded; no inline tag creation in the dialog.

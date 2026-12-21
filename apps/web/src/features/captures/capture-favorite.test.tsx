@@ -20,14 +20,17 @@ const capture: Capture = {
   captured_at: "2026-12-01T00:00:00Z", created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z",
 };
 
-function renderDetail(initial: Capture) {
+// Reads outside the PATCH: nothing to list, the stored capture for the detail.
+const path = (p: string, stored: Capture) => (p === "/workspaces?limit=100" || p.endsWith("/tags") ? [] : stored);
+
+function renderDetail(initial: Capture, onUnfavorited?: () => void) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   client.setQueryData(["captures", "detail", "c1"], initial);
   client.setQueryData(["captures", "tags", "c1"], []);
   client.setQueryData(["workspaces"], []);
   return render(
     <QueryClientProvider client={client}>
-      <CaptureDetail captureId="c1" backHref="/app/captures" onDeleted={vi.fn()} />
+      <CaptureDetail captureId="c1" backHref="/app/captures" onDeleted={vi.fn()} onUnfavorited={onUnfavorited} />
     </QueryClientProvider>,
   );
 }
@@ -68,6 +71,39 @@ describe("favorite heart", () => {
     expect(filled.querySelector("svg")?.getAttribute("class")).toContain("fill-red-500");
   });
 
+  it("turns red immediately, before the server has answered", async () => {
+    let answer: (c: Capture) => void = () => {};
+    apiRequest.mockImplementation((_path: string, init?: { method?: string }) =>
+      init?.method === "PATCH"
+        ? new Promise<Capture>((resolve) => (answer = resolve))
+        : Promise.resolve(path(_path, capture)),
+    );
+    renderDetail(capture);
+    fireEvent.click(screen.getByRole("button", { name: "Add to favorites" }));
+    // The PATCH is still pending, yet the heart is already filled.
+    const filled = await screen.findByRole("button", { name: "Remove from favorites" });
+    expect(filled.querySelector("svg")?.getAttribute("class")).toContain("fill-red-500");
+    answer({ ...capture, is_favorite: true });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Remove from favorites" })).toBeTruthy());
+  });
+
+  it("tells the Favorites page to close the detail when the favorite is removed, not when added", async () => {
+    serve({ ...capture, is_favorite: true }, { ...capture, is_favorite: false });
+    const onUnfavorited = vi.fn();
+    renderDetail({ ...capture, is_favorite: true }, onUnfavorited);
+    fireEvent.click(screen.getByRole("button", { name: "Remove from favorites" }));
+    expect(onUnfavorited).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(apiRequest).toHaveBeenCalled());
+    cleanup();
+
+    serve(capture, { ...capture, is_favorite: true });
+    const onOther = vi.fn();
+    renderDetail(capture, onOther);
+    fireEvent.click(screen.getByRole("button", { name: "Add to favorites" }));
+    await screen.findByRole("button", { name: "Remove from favorites" });
+    expect(onOther).not.toHaveBeenCalled();
+  });
+
   it("removes the favorite when clicked again", async () => {
     serve({ ...capture, is_favorite: true }, { ...capture, is_favorite: false });
     renderDetail({ ...capture, is_favorite: true });
@@ -86,6 +122,41 @@ describe("favorite heart", () => {
       expect(apiRequest).toHaveBeenCalledWith("/captures/c1", { method: "PATCH", body: { is_favorite: true } }),
     );
     expect(await screen.findByRole("button", { name: "Add to favorites" })).toBeTruthy();
+  });
+});
+
+describe("favorites lists", () => {
+  it("drops an un-starred capture from a cached favorites list at once and restores it on failure", async () => {
+    const { useSetCaptureFavorite } = await import("./use-captures");
+    const { renderHook, act } = await import("@testing-library/react");
+    const { EMPTY_FILTERS } = await import("./capture-query");
+    const favoritesKey = ["captures", "list", { ...EMPTY_FILTERS, isFavorite: true }];
+    const allKey = ["captures", "list", EMPTY_FILTERS];
+    const starred = { ...capture, is_favorite: true, tags: [] };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    client.setQueryData(favoritesKey, [starred]);
+    client.setQueryData(allKey, [starred]);
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    let fail: (e: Error) => void = () => {};
+    apiRequest.mockImplementation(() => new Promise((_resolve, reject) => (fail = reject)));
+    const { result } = renderHook(() => useSetCaptureFavorite(), { wrapper });
+
+    let pending: Promise<unknown> = Promise.resolve();
+    act(() => {
+      pending = result.current.mutateAsync({ capture: starred, isFavorite: false }).catch(() => {});
+    });
+    await waitFor(() => expect(client.getQueryData<unknown[]>(favoritesKey)).toEqual([]));
+    expect(client.getQueryData<{ is_favorite: boolean }[]>(allKey)?.[0].is_favorite).toBe(false);
+
+    await act(async () => {
+      fail(new Error("Server down"));
+      await pending;
+    });
+    // The save failed: everything is back as it was.
+    expect(client.getQueryData<unknown[]>(favoritesKey)).toEqual([starred]);
+    expect(client.getQueryData<{ is_favorite: boolean }[]>(allKey)?.[0].is_favorite).toBe(true);
   });
 });
 
