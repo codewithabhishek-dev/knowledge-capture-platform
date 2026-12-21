@@ -106,7 +106,9 @@ Both exchange and refresh return:
 
 Website endpoint (Supabase bearer token). Answers `{"connected": true|false}`: whether the user
 has an unrevoked, unexpired extension session. The website's "Connect Extension" tab uses it
-(rechecked when the tab regains focus, and after a connect attempt).
+(rechecked when the tab regains focus, and after a connect attempt). Website-initiated pairing reuses
+`POST /extension/authorize` (the code is the pairing code: bound to the website user, single use, 120 s)
+and `POST /extension/token`; no endpoint was added for it.
 
 ### `GET /api/v1/extension/session`
 
