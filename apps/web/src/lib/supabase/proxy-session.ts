@@ -1,5 +1,9 @@
 import { createServerClient, type CookieMethodsServer } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { withTimeout } from "@/lib/with-timeout";
+
+// Verifying the session calls Supabase Auth. Without a limit a slow Supabase blocks every page request.
+const SESSION_VERIFY_TIMEOUT_MS = 5_000;
 
 const INVALID_SESSION_STATUSES = new Set([400, 401, 403]);
 const SESSION_CACHE_HEADERS = {
@@ -35,7 +39,7 @@ export async function updateSupabaseProxySession(request: NextRequest) {
     cookies,
   });
 
-  const { data, error } = await supabase.auth.getClaims();
+  const { data, error } = await withTimeout(supabase.auth.getClaims(), SESSION_VERIFY_TIMEOUT_MS);
 
   if (error && !INVALID_SESSION_STATUSES.has(error.status ?? 0)) {
     throw error;

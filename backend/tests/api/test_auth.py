@@ -43,7 +43,9 @@ def test_supabase_client_uses_publishable_key_not_service_role(
     finally:
         security.get_supabase_client.cache_clear()
 
-    create_client.assert_called_once_with(supabase_url, publishable_key)
+    args, kwargs = create_client.call_args
+    assert args == (supabase_url, publishable_key)
+    assert kwargs["options"].httpx_client.timeout.read == security.SUPABASE_AUTH_TIMEOUT_SECONDS
 
 
 def test_valid_token_returns_user_identity(supabase_client: Mock) -> None:
@@ -141,3 +143,22 @@ def test_a_rejected_token_is_never_cached(supabase_client: Mock) -> None:
             get_current_user(credentials, supabase_client)
 
     assert supabase_client.auth.get_user.call_count == 2
+
+
+def test_parallel_requests_with_one_token_verify_once(supabase_client: Mock) -> None:
+    """A page load sends many requests with one token; only one may call Supabase Auth."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    def slow_get_user(_token: str) -> SimpleNamespace:
+        time.sleep(0.05)  # lets the other threads reach the lock while the first verifies
+        return SimpleNamespace(user=SimpleNamespace(id="user-id", email="user@example.com"))
+
+    supabase_client.auth.get_user.side_effect = slow_get_user
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="shared-token")
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        users = list(pool.map(lambda _: get_current_user(credentials, supabase_client), range(8)))
+
+    assert {user.id for user in users} == {"user-id"}
+    assert supabase_client.auth.get_user.call_count == 1

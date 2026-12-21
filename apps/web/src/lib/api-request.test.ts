@@ -38,6 +38,30 @@ describe("apiRequest", () => {
     await expect(apiRequest("/tags")).rejects.toMatchObject({ status: 0 });
   });
 
+  it("sends an abort signal and reports a timed-out request as a retryable error", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValue(new DOMException("The operation timed out.", "TimeoutError"));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(apiRequest("/workspaces")).rejects.toMatchObject({
+      status: 0,
+      message: "The server took too long to respond. Please try again.",
+    });
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("reports a stuck session read as a retryable error", async () => {
+    vi.useFakeTimers();
+    getSession.mockReturnValue(new Promise(() => {}));
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const assertion = expect(apiRequest("/tags")).rejects.toMatchObject({ status: 0 });
+    await vi.advanceTimersByTimeAsync(8_000);
+    await assertion;
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
   it("turns a 422 detail array into a readable message", async () => {
     const detail = [{ loc: ["body", "title"], msg: "Value error, title is too long" }];
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail }), { status: 422 })));
