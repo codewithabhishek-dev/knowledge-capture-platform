@@ -255,11 +255,13 @@ The server derives `source_domain` (lowercased host) and an internal
 normalized URL (lowercased scheme and host, no fragment) from `source_url`.
 
 Update body: any subset of `workspace_id`, `capture_type`, `content_format`,
-`title`, `content`, `source_url`, `source_title` and `source_favicon_url`. Omitted
+`title`, `content`, `source_url`, `source_title`, `source_favicon_url` and
+`is_favorite` (boolean, the heart on the website). Omitted
 fields are unchanged; `source_url`, `source_title` and `source_favicon_url` accept
 `null` to clear them. Changing `source_url` without sending `source_favicon_url`
 clears the stored icon (it belonged to the old page); the
-other fields reject `null`. The result must still satisfy the `source_url`
+other fields reject `null`. A request that only sets `is_favorite` does not change
+`updated_at`. The result must still satisfy the `source_url`
 rule for its `capture_type`, otherwise `422` and nothing changes. A new
 `workspace_id` must belong to the signed-in user (`404` otherwise).
 
@@ -277,6 +279,7 @@ Unknown query parameters (for example `user_id`) are rejected with `422`.
 | `tag_ids` | Repeat the parameter: `tag_ids=<uuid>&tag_ids=<uuid>`. At most 10 different ids (a repeated id counts once and is applied once). Every id must be one of the user's tags (`404` if any is unknown or foreign, with the same body as a missing tag) |
 | `capture_type` | `page`, `selection` or `note` |
 | `content_format` | `text`, `markdown` or `html` |
+| `is_favorite` | `true` lists only favorites, `false` only the others; omit for all |
 | `created_from`, `created_to` | Timezone-aware timestamps, both ends inclusive. Encode a `+` offset as `%2B` or use `Z`. `*_from` after `*_to` is `422` |
 | `updated_from`, `updated_to` | Same rules, on `updated_at` |
 | `sort` | `created_desc` (default, newest first), `created_asc` (oldest first), `updated_desc` (recently updated first), or `relevance` (best text match first; requires `q`, otherwise `422`) |
@@ -348,6 +351,7 @@ Capture response (tags are not included; read them with `GET /api/v1/captures/{c
   "source_domain": "example.com",
   "source_title": "Example page",
   "source_favicon_url": "https://example.com/favicon.ico",
+  "is_favorite": false,
   "captured_at": "2026-12-01T15:30:48.633000Z",
   "created_at": "2026-12-01T15:30:48.633000Z",
   "updated_at": "2026-12-01T15:30:48.633000Z"
@@ -431,3 +435,10 @@ owners can never be linked, even if a query were wrong.
 icon URL a client reported. Captures saved earlier, notes, and website-created captures have `null`.
 The website then shows `<source origin>/favicon.ico` (`displayFaviconUrl` in `packages/shared`), and a
 globe icon when that cannot load. Apply the migration before deploying a build that sends the field.
+
+## Favorite captures
+
+`captures.is_favorite` (`boolean NOT NULL DEFAULT false`, Alembic `f1c9a3e7d204`) is set with
+`PATCH /api/v1/captures/{id}` `{"is_favorite": true}` (website tokens only) and read from every capture
+response. `GET /api/v1/captures?is_favorite=true` backs the website's Favorites page. Apply the
+migration before deploying a build that sends or reads the field.

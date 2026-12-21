@@ -16,6 +16,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from knowledge_capture.core.security import AuthenticatedUser
 from knowledge_capture.models.capture_tag import CaptureTag
@@ -49,6 +50,7 @@ _PLAIN_UPDATE_FIELDS = (
     "content",
     "source_title",
     "source_favicon_url",
+    "is_favorite",
 )
 
 
@@ -173,6 +175,8 @@ async def list_captures(
         statement = statement.where(Capture.capture_type == query.capture_type)
     if query.content_format is not None:
         statement = statement.where(Capture.content_format == query.content_format)
+    if query.is_favorite is not None:
+        statement = statement.where(Capture.is_favorite == query.is_favorite)
     statement = _apply_date_range(
         statement, Capture.created_at, query.created_from, query.created_to
     )
@@ -264,6 +268,9 @@ async def update_capture(
                     # The old icon belonged to the old page.
                     capture.source_favicon_url = None
             _check_source_url_rules(capture)
+            if changes.keys() == {"is_favorite"}:
+                # Starring is not an edit: keep updated_at (and "recently updated" order) as is.
+                flag_modified(capture, "updated_at")
             await db.flush()
             # Reload updated_at, which the database sets on update.
             await db.refresh(capture)

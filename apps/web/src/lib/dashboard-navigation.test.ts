@@ -19,7 +19,7 @@ describe("dashboard navigation", () => {
   });
 
   it("only lists supported routes in the sidebar and encodes URL state", () => {
-    expect(sidebarNavItems.map((item) => item.href)).toEqual(["/app", "/app/captures"]);
+    expect(sidebarNavItems.map((item) => item.href)).toEqual(["/app", "/app/captures", "/app/favorites"]);
     expect(workspaceHref("a b")).toBe("/app/captures?workspace=a%20b");
     expect(tagHref("t1")).toBe("/app/captures?tag=t1");
   });

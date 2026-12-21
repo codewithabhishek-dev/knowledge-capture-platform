@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Library } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart, Library } from "lucide-react";
 import type { Capture, Workspace } from "@knowledge-capture/shared";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,8 @@ interface CaptureListProps {
   selectedId: string | null;
   hrefFor: (captureId: string) => string;
   hasActiveFilters: boolean;
+  /** The Favorites page: an empty list means nothing is starred, not that nothing was saved. */
+  favoritesOnly?: boolean;
   onClearFilters: () => void;
   onCreate: () => void;
   page: number;
@@ -35,6 +37,7 @@ export function CaptureList({
   selectedId,
   hrefFor,
   hasActiveFilters,
+  favoritesOnly = false,
   onClearFilters,
   onCreate,
   page,
@@ -78,6 +81,12 @@ export function CaptureList({
           Clear filters
         </Button>
       </EmptyState>
+    ) : favoritesOnly ? (
+      <EmptyState
+        icon={Heart}
+        title="No favorites yet"
+        description="Open a capture and click the heart to keep it here."
+      />
     ) : (
       <EmptyState icon={Library} title="No captures yet" description="Save a web excerpt or write a note to get started.">
         <Button size="sm" onClick={onCreate}>

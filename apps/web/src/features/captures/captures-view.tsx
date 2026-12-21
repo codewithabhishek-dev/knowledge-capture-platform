@@ -26,11 +26,11 @@ import { cn } from "@/lib/utils";
 
 // The capture browser. Filters, the open capture and the page number live in the URL, so a
 // view can be shared, reloaded and navigated with the back button.
-export function CapturesView() {
+export function CapturesView({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const filters = parseCaptureFilters(searchParams);
+  const filters = { ...parseCaptureFilters(searchParams), isFavorite: favoritesOnly };
   const selectedId = searchParams.get("capture");
   const [creating, setCreating] = useState(false);
 
@@ -70,8 +70,8 @@ export function CapturesView() {
   return (
     <PageContainer className="max-w-7xl">
       <PageHeader
-        title={currentWorkspace?.name ?? "All captures"}
-        description={currentWorkspace?.description ?? undefined}
+        title={favoritesOnly ? "Favorites" : (currentWorkspace?.name ?? "All captures")}
+        description={favoritesOnly ? "Captures you marked with a heart." : (currentWorkspace?.description ?? undefined)}
         actions={
           <Button onClick={() => setCreating(true)}>
             <Plus aria-hidden="true" />
@@ -112,6 +112,7 @@ export function CapturesView() {
             selectedId={selectedId}
             hrefFor={(id) => urlFor(filters, id)}
             hasActiveFilters={hasActiveFilters}
+            favoritesOnly={favoritesOnly}
             onClearFilters={() => router.replace(urlFor(EMPTY_FILTERS, null), { scroll: false })}
             onCreate={() => setCreating(true)}
             page={filters.page}

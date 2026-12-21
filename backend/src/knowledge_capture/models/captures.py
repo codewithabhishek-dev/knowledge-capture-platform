@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Computed,
     DateTime,
@@ -99,6 +100,13 @@ class Capture(Base):
     source_favicon_url: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
+    )
+
+    # Starred by the user; listed on the website's Favorites page.
+    is_favorite: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default=text("false"),
     )
 
     search_vector: Mapped[TSVECTOR] = mapped_column(

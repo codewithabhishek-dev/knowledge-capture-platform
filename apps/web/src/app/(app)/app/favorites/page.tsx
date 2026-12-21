@@ -1,12 +1,12 @@
-import { Star } from "lucide-react";
-import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-header";
+import { Suspense } from "react";
+import { CapturesView } from "@/features/captures/captures-view";
 
 export default function Page() {
+  // The same browser as All captures, limited to favorites. It reads the URL search params,
+  // which needs a Suspense boundary.
   return (
-    <div className="space-y-6 p-4 md:p-6">
-      <PageHeader title="Favorites" />
-      <EmptyState icon={Star} title="Coming soon" description="Favorites are not available yet." />
-    </div>
+    <Suspense fallback={null}>
+      <CapturesView favoritesOnly />
+    </Suspense>
   );
 }

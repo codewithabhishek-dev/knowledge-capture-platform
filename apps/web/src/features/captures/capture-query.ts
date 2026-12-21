@@ -20,6 +20,8 @@ export interface CaptureFilters {
   /** yyyy-mm-dd, inclusive on both ends. */
   createdFrom: string | null;
   createdTo: string | null;
+  /** Only favourites. Not in the URL: the Favorites page sets it, other views leave it off. */
+  isFavorite: boolean;
   sort: CaptureSort;
   /** Zero-based page number. */
   page: number;
@@ -33,6 +35,7 @@ export const EMPTY_FILTERS: CaptureFilters = {
   contentFormat: null,
   createdFrom: null,
   createdTo: null,
+  isFavorite: false,
   sort: DEFAULT_SORT,
   page: 0,
 };
@@ -60,6 +63,7 @@ export function parseCaptureFilters(params: URLSearchParams): CaptureFilters {
     contentFormat: pick(params.get("format"), FORMATS),
     createdFrom: date("from"),
     createdTo: date("to"),
+    isFavorite: false,
     // relevance needs a search text; the API answers 422 otherwise.
     sort: sort === "relevance" && !q.trim() ? DEFAULT_SORT : sort,
     page: Number.isInteger(page) && page > 0 ? page : 0,
@@ -104,6 +108,7 @@ export function captureListPath(filters: CaptureFilters): string {
   filters.tagIds.forEach((id) => params.append("tag_ids", id));
   if (filters.captureType) params.set("capture_type", filters.captureType);
   if (filters.contentFormat) params.set("content_format", filters.contentFormat);
+  if (filters.isFavorite) params.set("is_favorite", "true");
   // Date inputs are calendar days; send them as UTC day boundaries.
   if (filters.createdFrom) params.set("created_from", `${filters.createdFrom}T00:00:00Z`);
   if (filters.createdTo) params.set("created_to", `${filters.createdTo}T23:59:59Z`);

@@ -28,10 +28,10 @@ export const dashboardNavItems: DashboardNavItem[] = [
   { title: "Settings", href: DASHBOARD_SETTINGS, icon: Settings },
 ];
 
-// Only routes backed by real functionality appear in the sidebar. Starred, Recent and Archived
-// are not offered until the backend supports them; their placeholder routes stay out of the nav.
+// Only routes backed by real functionality appear in the sidebar. Recent and Archived are not
+// offered until the backend supports them; their placeholder routes stay out of the nav.
 export const sidebarNavItems: DashboardNavItem[] = dashboardNavItems.filter((item) =>
-  [DASHBOARD_HOME, "/app/captures"].includes(item.href),
+  [DASHBOARD_HOME, "/app/captures", "/app/favorites"].includes(item.href),
 );
 
 /** Link to the captures list scoped by a workspace (URL state, so it is shareable). */

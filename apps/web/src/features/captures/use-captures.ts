@@ -114,7 +114,7 @@ export function useCreateCapture() {
 export function useUpdateCapture(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (changes: Partial<CaptureInput>) =>
+    mutationFn: (changes: Partial<CaptureInput> & { is_favorite?: boolean }) =>
       apiRequest<Capture>(`/captures/${id}`, { method: "PATCH", body: changes }),
     onSuccess: (capture) => {
       // The PATCH response is the full capture, so the detail view updates without a refetch.

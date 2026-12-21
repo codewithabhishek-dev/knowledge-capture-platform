@@ -42,6 +42,7 @@ const base: Capture = {
   content: "Git is a distributed version control system...",
   source_url: "https://github.com/git/git", source_domain: "github.com", source_title: "GitHub",
   source_favicon_url: "https://github.githubassets.com/favicons/favicon.svg",
+  is_favorite: false,
   captured_at: "2026-12-01T00:00:00Z", created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z",
 };
 const workspace = { id: "w1", name: "Research", is_default: true } as Workspace;

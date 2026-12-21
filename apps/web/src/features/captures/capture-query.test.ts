@@ -14,6 +14,13 @@ describe("captureListPath", () => {
     expect(captureListPath(EMPTY_FILTERS)).toBe("/captures?limit=25&offset=0&sort=created_desc");
   });
 
+  it("asks only for favorites when the Favorites page sets the filter, and never writes it to the URL", () => {
+    const filters = { ...EMPTY_FILTERS, isFavorite: true };
+    expect(new URL(captureListPath(filters), "http://x").searchParams.get("is_favorite")).toBe("true");
+    expect(new URL(captureListPath(EMPTY_FILTERS), "http://x").searchParams.has("is_favorite")).toBe(false);
+    expect(filtersToSearchParams(filters).toString()).toBe("");
+  });
+
   it("maps the workspace to workspace_id and repeats tag_ids (AND semantics on the server)", () => {
     const path = captureListPath({ ...EMPTY_FILTERS, workspaceId: WS, tagIds: ["a", "b"] });
     const params = new URL(path, "http://x").searchParams;
