@@ -159,7 +159,7 @@ async def test_create_trims_name_and_sets_owner_from_auth(
     assert response.status_code == 201
     body = response.json()
     assert body["name"] == "Reading"
-    assert set(body) == {"id", "name", "created_at"}
+    assert set(body) == {"id", "name", "is_favorite", "created_at"}
     owner = await connection.scalar(
         text("SELECT user_id FROM tags WHERE id = :id"), {"id": UUID(body["id"])}
     )
