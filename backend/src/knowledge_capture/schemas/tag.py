@@ -26,14 +26,15 @@ class TagUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     name: TagName | None = None
+    is_favorite: bool | None = None
 
-    @field_validator("name")
+    @field_validator("name", "is_favorite")
     @classmethod
-    def name_cannot_be_null(cls, name: str | None) -> str:
-        # Only runs when "name" is sent (defaults are not validated), so omitting it is fine.
-        if name is None:
-            raise ValueError("name cannot be null")
-        return name
+    def field_cannot_be_null(cls, value: str | bool | None) -> str | bool:
+        # Only runs for fields that are sent (defaults are not validated), so omitting is fine.
+        if value is None:
+            raise ValueError("field cannot be null")
+        return value
 
 
 class TagResponse(BaseModel):
@@ -41,6 +42,7 @@ class TagResponse(BaseModel):
 
     id: UUID
     name: str
+    is_favorite: bool
     created_at: datetime
 
 

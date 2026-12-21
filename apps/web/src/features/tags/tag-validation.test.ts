@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_TAG_NAME_LENGTH, validateTagName } from "./tag-validation";
 
-const tags = [{ id: "t1", name: "AI", created_at: "" }];
+const tags = [{ id: "t1", name: "AI", is_favorite: false, created_at: "" }];
 
 describe("validateTagName", () => {
   it("accepts a normal name and trims whitespace", () => {

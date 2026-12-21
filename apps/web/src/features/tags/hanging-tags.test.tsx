@@ -10,8 +10,8 @@ import { HangingTags } from "./hanging-tags";
 import { tagsKey } from "./use-tags";
 
 const tags = [
-  { id: "t1", name: "python", created_at: "2026-01-01T00:00:00Z" },
-  { id: "t2", name: "design", created_at: "2026-01-02T00:00:00Z" },
+  { id: "t1", name: "python", is_favorite: false, created_at: "2026-01-01T00:00:00Z" },
+  { id: "t2", name: "design", is_favorite: false, created_at: "2026-01-02T00:00:00Z" },
 ];
 
 function wrap(node: React.ReactNode) {

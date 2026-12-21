@@ -82,6 +82,8 @@ async def test_every_tag_endpoint_requires_a_bearer_token(
         {"name": "a\x00b"},  # NUL would be a database error, not a validation error
         {"name": "line\nbreak"},
         {"name": None},
+        {"is_favorite": None},
+        {"is_favorite": "maybe"},
         {"name": "ok", "user_id": str(uuid4())},
         {"name": "ok", "id": str(uuid4())},
     ],

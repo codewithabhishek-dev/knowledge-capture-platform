@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MoreHorizontal, Pencil, Plus, Search, Tags as TagsIcon, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pencil, Plus, Search, Star, Tags as TagsIcon, Trash2 } from "lucide-react";
 import type { Tag } from "@knowledge-capture/shared";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageContainer } from "@/components/shared/page-container";
 import { PageHeader } from "@/components/shared/page-header";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -19,7 +20,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DeleteTagDialog } from "@/features/tags/delete-tag-dialog";
 import { TagLabel } from "@/features/tags/tag-label";
 import { TagFormDialog } from "@/features/tags/tag-form-dialog";
-import { useTags } from "@/features/tags/use-tags";
+import { favouritesFirst, useSetTagFavorite, useTags } from "@/features/tags/use-tags";
+import { cn } from "@/lib/utils";
 import { tagHref } from "@/lib/dashboard-navigation";
 import { formatDate } from "@/lib/format-date";
 
@@ -27,6 +29,7 @@ import { formatDate } from "@/lib/format-date";
 // them), so rows show the creation date instead.
 export function TagsView() {
   const { data: tags, isLoading, error, refetch } = useTags();
+  const setFavorite = useSetTagFavorite();
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<Tag | null>(null);
@@ -34,7 +37,14 @@ export function TagsView() {
 
   const query = search.trim().toLowerCase();
   // Filtering the loaded list locally: tags are few and already cached.
-  const visible = tags?.filter((tag) => tag.name.toLowerCase().includes(query)) ?? [];
+  const visible = favouritesFirst(tags?.filter((tag) => tag.name.toLowerCase().includes(query)) ?? []);
+
+  function toggleFavorite(tag: Tag) {
+    setFavorite.mutate(
+      { id: tag.id, isFavorite: !tag.is_favorite },
+      { onError: (e) => toast.error(e.message) },
+    );
+  }
 
   return (
     <PageContainer className="max-w-3xl">
@@ -106,6 +116,16 @@ export function TagsView() {
                     </span>
                     <span className="sr-only">, view captures with this tag</span>
                   </Link>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={tag.is_favorite ? `Remove ${tag.name} from favourites` : `Add ${tag.name} to favourites`}
+                    aria-pressed={tag.is_favorite}
+                    disabled={setFavorite.isPending && setFavorite.variables?.id === tag.id}
+                    onClick={() => toggleFavorite(tag)}
+                  >
+                    <Star aria-hidden="true" className={cn(tag.is_favorite && "fill-current text-amber-500")} />
+                  </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${tag.name}`}>

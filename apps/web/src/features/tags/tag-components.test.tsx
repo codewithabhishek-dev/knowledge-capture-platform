@@ -15,7 +15,7 @@ import { TagFormDialog } from "./tag-form-dialog";
 import { TagsView } from "./tags-view";
 import { tagsKey } from "./use-tags";
 
-const tag = (id: string, name: string): Tag => ({ id, name, created_at: "2026-12-01T00:00:00Z" });
+const tag = (id: string, name: string): Tag => ({ id, name, is_favorite: false, created_at: "2026-12-01T00:00:00Z" });
 const tags = [tag("t1", "AI"), tag("t2", "reading")];
 
 function wrap(children: ReactNode, seed: Tag[] | null = tags) {
@@ -133,6 +133,19 @@ describe("TagsView", () => {
     expect(screen.getByText("reading")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Filter tags"), { target: { value: "zzz" } });
     expect(screen.getByRole("status").textContent).toContain("No tags match");
+  });
+
+  it("stars a tag through the API and pins it first", async () => {
+    apiRequest.mockResolvedValue({ ...tag("t2", "reading"), is_favorite: true });
+    wrap(<TagsView />);
+    fireEvent.click(screen.getByRole("button", { name: "Add reading to favourites" }));
+    await waitFor(() =>
+      expect(apiRequest).toHaveBeenCalledWith("/tags/t2", { method: "PATCH", body: { is_favorite: true } }),
+    );
+    const star = await screen.findByRole("button", { name: "Remove reading from favourites" });
+    expect(star.getAttribute("aria-pressed")).toBe("true");
+    const names = screen.getAllByRole("link").map((link) => link.textContent);
+    expect(names[0]).toContain("reading");
   });
 
   it("links each tag to its filtered captures", () => {

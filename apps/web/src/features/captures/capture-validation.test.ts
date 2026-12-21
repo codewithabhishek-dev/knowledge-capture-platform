@@ -37,7 +37,7 @@ describe("buildCaptureChanges", () => {
   const capture = {
     id: "c", workspace_id: "w1", client_capture_id: null, capture_type: "page" as const,
     content_format: "text" as const, title: "T", content: "C", source_url: "https://a.com",
-    source_domain: "a.com", source_title: "keep me", source_favicon_url: null, captured_at: "", created_at: "", updated_at: "",
+    source_domain: "a.com", source_title: "keep me", source_favicon_url: null, captured_at: "", is_favorite: false, created_at: "", updated_at: "",
   };
   const input = { workspace_id: "w1", capture_type: "page" as const, content_format: "text" as const, title: "T", content: "C", source_url: "https://a.com" };
 

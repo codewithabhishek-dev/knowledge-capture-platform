@@ -78,8 +78,8 @@ async def update_tag(
     try:
         async with db.begin():
             tag = await _owned_tag(db, user_id, tag_id)
-            if "name" in changes:
-                tag.name = changes["name"]
+            for field, value in changes.items():
+                setattr(tag, field, value)
             await db.flush()
     except IntegrityError as exc:
         raise _translate_integrity_error(exc) from exc
