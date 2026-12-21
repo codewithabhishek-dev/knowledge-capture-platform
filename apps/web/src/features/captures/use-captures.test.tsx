@@ -183,7 +183,7 @@ describe("mutations", () => {
   });
 
   it("tag assignment replaces the whole set and stores the result", async () => {
-    const tags = [{ id: "t1", name: "a", created_at: "" }];
+    const tags = [{ id: "t1", name: "a", is_favorite: false, created_at: "" }];
     apiRequest.mockResolvedValue(tags);
     const { client, wrapper } = setup();
     const { result } = renderHook(() => useReplaceCaptureTags(), { wrapper });
@@ -195,7 +195,7 @@ describe("mutations", () => {
 
 describe("tags delivered with the list", () => {
   it("fills the tags cache so cards make no per-capture request", async () => {
-    const tags = [{ id: "t1", name: "Read", created_at: "2026-01-01T00:00:00Z" }];
+    const tags = [{ id: "t1", name: "Read", is_favorite: false, created_at: "2026-01-01T00:00:00Z" }];
     apiRequest.mockResolvedValue([{ id: "c1", title: "T", tags }]);
     const { wrapper, client } = setup();
     const { result } = renderHook(() => useCaptures(EMPTY_FILTERS), { wrapper });

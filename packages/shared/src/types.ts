@@ -57,6 +57,7 @@ export interface CaptureSummary {
 export interface Tag {
   id: string;
   name: string;
+  is_favorite: boolean;
   created_at: string;
 }
 

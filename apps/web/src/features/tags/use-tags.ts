@@ -29,18 +29,35 @@ export function useCreateTag() {
   });
 }
 
-/** Rename updates the tag everywhere it is cached, so no list needs refetching. */
+/** Writes an updated tag into every cache that holds it, so no list needs refetching. */
+function replaceTag(queryClient: QueryClient, tag: Tag) {
+  const replace = (tags?: Tag[]) => tags?.map((t) => (t.id === tag.id ? tag : t)).sort(byName);
+  queryClient.setQueryData<Tag[]>(tagsKey, replace);
+  queryClient.setQueriesData<Tag[]>({ queryKey: captureTagsPrefix }, replace);
+}
+
 export function useRenameTag() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, name }: { id: string; name: string }) =>
       apiRequest<Tag>(`/tags/${id}`, { method: "PATCH", body: { name } }),
-    onSuccess: (tag) => {
-      const replace = (tags?: Tag[]) => tags?.map((t) => (t.id === tag.id ? tag : t)).sort(byName);
-      queryClient.setQueryData<Tag[]>(tagsKey, replace);
-      queryClient.setQueriesData<Tag[]>({ queryKey: captureTagsPrefix }, replace);
-    },
+    onSuccess: (tag) => replaceTag(queryClient, tag),
   });
+}
+
+/** Stars or un-stars a tag; favourites are pinned first in the sidebar and on the Tags page. */
+export function useSetTagFavorite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, isFavorite }: { id: string; isFavorite: boolean }) =>
+      apiRequest<Tag>(`/tags/${id}`, { method: "PATCH", body: { is_favorite: isFavorite } }),
+    onSuccess: (tag) => replaceTag(queryClient, tag),
+  });
+}
+
+/** Favourites first; the (alphabetical) order inside each group is kept. */
+export function favouritesFirst(tags: Tag[]): Tag[] {
+  return [...tags.filter((t) => t.is_favorite), ...tags.filter((t) => !t.is_favorite)];
 }
 
 function dropTag(queryClient: QueryClient, id: string) {

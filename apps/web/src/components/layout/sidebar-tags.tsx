@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Hash, Plus, Settings2 } from "lucide-react";
+import { Hash, Plus, Settings2, Star } from "lucide-react";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { SidebarListSection } from "@/components/layout/sidebar-list-section";
-import { useTags } from "@/features/tags/use-tags";
+import { favouritesFirst, useTags } from "@/features/tags/use-tags";
 import { isNavItemActive, tagHref } from "@/lib/dashboard-navigation";
 
 export function SidebarTags({ onCreate }: { onCreate: () => void }) {
@@ -37,13 +37,17 @@ export function SidebarTags({ onCreate }: { onCreate: () => void }) {
         </SidebarMenu>
       }
     >
-      {data?.map((tag) => {
+      {favouritesFirst(data ?? []).map((tag) => {
         const active = pathname === "/app/captures" && activeIds.includes(tag.id);
         return (
           <SidebarMenuItem key={tag.id}>
             <SidebarMenuButton asChild isActive={active} size="sm" tooltip={tag.name}>
               <Link href={tagHref(tag.id)} aria-current={active ? "page" : undefined}>
-                <Hash aria-hidden="true" className="text-muted-foreground" />
+                {tag.is_favorite ? (
+                  <Star aria-hidden="true" className="fill-current text-amber-500" />
+                ) : (
+                  <Hash aria-hidden="true" className="text-muted-foreground" />
+                )}
                 <span>{tag.name}</span>
               </Link>
             </SidebarMenuButton>

@@ -13,7 +13,7 @@ import type { Capture, Tag, Workspace } from "@knowledge-capture/shared";
 import { CaptureEditorDialog } from "./capture-editor-dialog";
 
 const workspace = { id: "w1", name: "Research", is_default: true } as Workspace;
-const tag = (id: string, name: string): Tag => ({ id, name, created_at: "" });
+const tag = (id: string, name: string): Tag => ({ id, name, is_favorite: false, created_at: "" });
 const allTags = [tag("t1", "python"), tag("t2", "design"), tag("t3", "reading")];
 const capture: Capture = {
   id: "c1", workspace_id: "w1", client_capture_id: null, capture_type: "note", content_format: "text",

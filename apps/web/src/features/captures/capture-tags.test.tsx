@@ -14,7 +14,7 @@ import { CaptureTags } from "./capture-tags";
 import { ActiveTagFilters } from "./active-tag-filters";
 import { captureKeys } from "./use-captures";
 
-const tag = (id: string, name: string): Tag => ({ id, name, created_at: "" });
+const tag = (id: string, name: string): Tag => ({ id, name, is_favorite: false, created_at: "" });
 const all = [tag("t1", "python"), tag("t2", "design"), tag("t3", "reading")];
 
 function setup(assigned: Tag[]) {

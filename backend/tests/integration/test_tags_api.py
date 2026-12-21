@@ -159,7 +159,7 @@ async def test_create_trims_name_and_sets_owner_from_auth(
     assert response.status_code == 201
     body = response.json()
     assert body["name"] == "Reading"
-    assert set(body) == {"id", "name", "created_at"}
+    assert set(body) == {"id", "name", "is_favorite", "created_at"}
     owner = await connection.scalar(
         text("SELECT user_id FROM tags WHERE id = :id"), {"id": UUID(body["id"])}
     )
@@ -275,6 +275,33 @@ async def test_rename_to_an_existing_name_is_409_and_changes_nothing(
 
     assert response.status_code == 409
     assert (await client.get(f"/api/v1/tags/{other}")).json()["name"] == "two"
+
+
+async def test_favourite_flag_defaults_to_false_and_can_be_toggled_without_renaming(
+    client: AsyncClient, sign_in: SignIn, alice: UUID, bob: UUID
+) -> None:
+    sign_in(alice)
+    tag_id = await _tag(client, "starred")
+    assert (await client.get(f"/api/v1/tags/{tag_id}")).json()["is_favorite"] is False
+
+    starred = await client.patch(f"/api/v1/tags/{tag_id}", json={"is_favorite": True})
+    assert starred.status_code == 200
+    assert starred.json()["is_favorite"] is True
+    assert starred.json()["name"] == "starred"
+    listed = (await client.get("/api/v1/tags")).json()
+    assert [(t["name"], t["is_favorite"]) for t in listed] == [("starred", True)]
+
+    # A rename keeps the flag, and un-starring keeps the name.
+    renamed = await client.patch(f"/api/v1/tags/{tag_id}", json={"name": "kept"})
+    assert renamed.json()["is_favorite"] is True
+    unstarred = await client.patch(f"/api/v1/tags/{tag_id}", json={"is_favorite": False})
+    assert (unstarred.json()["name"], unstarred.json()["is_favorite"]) == ("kept", False)
+
+    # Another user cannot star it, and gets the same 404 as for a missing tag.
+    sign_in(bob)
+    assert (
+        await client.patch(f"/api/v1/tags/{tag_id}", json={"is_favorite": True})
+    ).status_code == 404
 
 
 @pytest.mark.parametrize("body", [{"name": None}, {"name": ""}, {"user_id": str(uuid4())}])

@@ -18,8 +18,8 @@ import { tagsKey } from "@/features/tags/use-tags";
 import { SidebarTags } from "./sidebar-tags";
 
 const tags = [
-  { id: "t1", name: "python", created_at: "" },
-  { id: "t2", name: "design", created_at: "" },
+  { id: "t1", name: "python", is_favorite: false, created_at: "" },
+  { id: "t2", name: "design", is_favorite: false, created_at: "" },
 ];
 
 function renderSidebar(seed: unknown[] | null = tags, onCreate = vi.fn()) {
@@ -52,6 +52,12 @@ describe("SidebarTags", () => {
     expect(screen.getByRole("link", { name: "python" }).getAttribute("href")).toBe("/app/captures?tag=t1");
     expect(screen.getByRole("link", { name: "design" }).getAttribute("href")).toBe("/app/captures?tag=t2");
     expect(apiRequest).not.toHaveBeenCalled();
+  });
+
+  it("lists favourite tags first", () => {
+    renderSidebar([tags[0], { ...tags[1], is_favorite: true }]);
+    const names = screen.getAllByRole("link").map((link) => link.textContent);
+    expect(names.indexOf("design")).toBeLessThan(names.indexOf("python"));
   });
 
   it("marks every tag selected in the URL as current (multiple tags)", () => {

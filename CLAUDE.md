@@ -343,6 +343,10 @@ always off (it used to follow `RELOAD` and slowed every request).
   `TAG_PALETTE_SIZE`.
 - **Tags in the list:** `GET /captures` returns each capture's `tags`; `useCaptures` writes them
   into the `["captures","tags",id]` cache, so cards make no per-capture request.
+- **Favourite tags:** `tags.is_favorite` (migration `e5b8d2f4a6c1`, not applied anywhere yet) is set with
+  `PATCH /tags/{id}` `{is_favorite}` (`useSetTagFavorite`). The star button on `/app/tags` toggles it;
+  `favouritesFirst` pins favourites first there and in the sidebar Tags list. This is separate from the
+  placeholder `/app/favorites` route, which is for captures and is still not implemented.
 - Gaps: no per-tag capture counts; only the first 100 tags are loaded; no inline tag creation in the dialog.
 
 ### Capture frontend (`apps/web/src/features/captures/`)

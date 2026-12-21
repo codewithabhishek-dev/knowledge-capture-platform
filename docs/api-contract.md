@@ -370,12 +370,15 @@ exist.
 | `PATCH` | `/api/v1/tags/{tag_id}` | `200` tag | `404`, `409` duplicate name, `422` |
 | `DELETE` | `/api/v1/tags/{tag_id}` | `204` | `404` (including a repeated delete) |
 
-Create and update body: `name`, 1–100 characters after trimming whitespace.
+Create body: `name`. Update body: `name` and/or `is_favorite` (boolean). Only
+the fields sent change; `null` is rejected with `422`. `is_favorite` stars a
+tag (default `false` on create); it does not change the list order, clients
+pin favourites themselves. `name` is 1–100 characters after trimming whitespace.
 Control characters (including newlines, tabs and NUL) are rejected with `422`.
 Names are unique per user, ignoring case (`uq_tags_user_name_ci`); the
 database decides, so concurrent duplicates yield one tag and `409`s. The
-stored name keeps the case the client sent. `"name": null` is rejected; an
-empty update body changes nothing.
+stored name keeps the case the client sent. An empty update body changes
+nothing.
 
 List: alphabetical, ignoring case (then `id`). `limit` is 1–100 (default 50),
 `offset` is 0 or more.
@@ -389,6 +392,7 @@ Tag response:
 {
   "id": "<uuid>",
   "name": "Reading",
+  "is_favorite": false,
   "created_at": "2026-12-01T15:30:48.633000Z"
 }
 ```
