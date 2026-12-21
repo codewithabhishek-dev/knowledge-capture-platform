@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Capture, Tag, Workspace } from "@knowledge-capture/shared";
-import { hasMarkdownStructure, structureContent } from "@knowledge-capture/shared";
+import { selectionToContent } from "@knowledge-capture/shared";
 import { pickDefaultWorkspace } from "./capture-input";
 import { discardPendingCapture, readPendingCapture } from "../background/pending-capture";
-import { readActivePage, type PageReadResult } from "./page-info";
+import { readActivePage, trimSelection, type PageReadResult } from "./page-info";
 import { createSingleFlight } from "./single-flight";
 import { saveCapture } from "./save-capture";
 import { TagSelect } from "./tag-select";
@@ -51,12 +51,12 @@ export function CaptureScreen({ pendingId, onSignedOut }: CaptureScreenProps) {
     setPage(result);
     if (result.kind === "ok") {
       setTitle((current) => current || result.page.title);
-      const structured = structureContent(result.page.selection, {
+      const selected = selectionToContent(result.page.selection, {
         html: result.page.selectionHtml,
         baseUrl: result.page.url,
       });
-      setText(structured);
-      setContentFormat(hasMarkdownStructure(structured) ? "markdown" : "text");
+      setText(selected.content);
+      setContentFormat(selected.format);
     }
   }
 
@@ -88,7 +88,7 @@ export function CaptureScreen({ pendingId, onSignedOut }: CaptureScreenProps) {
       setOutcome({ kind: "saving" });
       const result = await saveCapture(worker, {
         page: page.page,
-        draft: { title, workspaceId, content: text.trim(), contentFormat },
+        draft: { title, workspaceId, content: trimSelection(text), contentFormat },
         tagIds,
         clientCaptureId: clientCaptureId.current,
         created,
@@ -157,8 +157,8 @@ export function CaptureScreen({ pendingId, onSignedOut }: CaptureScreenProps) {
       <SourcePreview page={page} onRetry={() => void readPage()} />
 
       <div className="field-group">
-        <label htmlFor="capture-text">Structured preview</label>
-        <p className="hint">Review and edit the formatted selection before saving.</p>
+        <label htmlFor="capture-text">Selected content</label>
+        <p className="hint">Review and edit the selection before saving.</p>
         <textarea
           id="capture-text"
           className="field field-text"

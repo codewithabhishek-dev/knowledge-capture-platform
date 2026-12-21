@@ -80,7 +80,8 @@ describe("openCaptureWindow", () => {
   });
 
   it("falls back to Chrome's selection text when the page cannot be scripted", async () => {
-    executeScript.mockRejectedValueOnce(new Error("Cannot access"));
+    // A blocked page refuses both the all-frames read and the top-frame retry.
+    executeScript.mockRejectedValue(new Error("Cannot access"));
     await openCaptureWindow(info, tab);
     const { url } = vi.mocked(chrome.windows.create).mock.calls[0][0] as { url: string };
     expect((await readPendingCapture(new URL(url).searchParams.get("capture") as string))?.selection).toBe("fallback");

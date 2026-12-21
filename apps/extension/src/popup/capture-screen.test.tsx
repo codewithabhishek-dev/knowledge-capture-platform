@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("./page-info", () => ({
   readActivePage: mocks.readActivePage,
+  trimSelection: (value: string) => value.trim(),
   MAX_CONTENT_LENGTH: 1_000_000,
   MAX_TITLE_LENGTH: 500,
   MAX_URL_LENGTH: 2048,

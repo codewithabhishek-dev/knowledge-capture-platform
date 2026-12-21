@@ -6,7 +6,7 @@ afterEach(() => {
 });
 
 describe("parsePageInfo", () => {
-  it("keeps the selection exactly, trimming only its ends, and reads title and url from the page", () => {
+  it("keeps the selection exactly, trimming only blank lines and trailing spaces at its ends, and reads title and url from the page", () => {
     const page = parsePageInfo(
       { selection: "  first line\n\n  second line  ", title: " Article ", url: "https://example.com/a?x=1#h" },
       { url: "https://tab.example/", title: "Tab title" },
@@ -14,7 +14,7 @@ describe("parsePageInfo", () => {
     expect(page).toEqual({
       url: "https://example.com/a?x=1#h",
       title: "Article",
-      selection: "first line\n\n  second line",
+      selection: "  first line\n\n  second line",
       faviconUrl: "https://example.com/favicon.ico",
     });
   });

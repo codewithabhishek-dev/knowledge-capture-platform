@@ -138,8 +138,8 @@ capture tag, any workspace or tag create/update/delete) accepts website tokens
 only; an extension token gets `401`.
 
 Extension captures use `capture_type: "selection"`, `content_format: "markdown"`
-when structuring adds Markdown syntax (otherwise `"text"`), `title` (user-editable),
-`content` (the reviewed structured selection), `source_url`,
+when the selected markup was converted (otherwise `"text"`, the selection exactly as selected), `title` (user-editable),
+`content` (the reviewed selection, saved as reviewed and not re-structured), `source_url`,
 `source_title` (the original page title), `source_favicon_url` (the page's declared icon,
 else `<origin>/favicon.ico`, else `null`) and a `client_capture_id` UUID (a
 repeat returns `200` with the original capture). The popup then sends

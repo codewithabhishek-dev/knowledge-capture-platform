@@ -22,6 +22,8 @@ export async function readPendingCapture(id: string): Promise<PageInfo | null> {
     url: value.url,
     title: value.title,
     selection: value.selection,
+    // Without the markup a right-click capture would lose its headings, lists, links and code.
+    ...(typeof value.selectionHtml === "string" ? { selectionHtml: value.selectionHtml } : {}),
     faviconUrl: typeof value.faviconUrl === "string" ? value.faviconUrl : null,
   };
 }
