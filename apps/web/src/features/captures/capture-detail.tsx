@@ -12,12 +12,11 @@ import { CAPTURE_TYPE_LABELS, CONTENT_FORMAT_LABELS } from "@/features/captures/
 import { isHttpUrl } from "@/features/captures/capture-validation";
 import { DeleteCaptureDialog } from "@/features/captures/delete-capture-dialog";
 import { SourceFavicon } from "@/features/captures/source-favicon";
-import { useCapture, useUpdateCapture } from "@/features/captures/use-captures";
+import { useCapture, useSetCaptureFavorite } from "@/features/captures/use-captures";
 import { useWorkspaces } from "@/features/workspaces/use-workspaces";
 import { ApiError } from "@/lib/api-request";
 import { formatDateTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 import { MarkdownContent } from "@/features/captures/markdown-content";
 
 interface CaptureDetailProps {
@@ -27,6 +26,8 @@ interface CaptureDetailProps {
   /** Where "Back" goes on small screens, where the detail replaces the list. */
   backHref: string;
   onDeleted: () => void;
+  /** Called when the favorite is removed; the Favorites page uses it to close the detail. */
+  onUnfavorited?: () => void;
 }
 
 function Meta({ label, children }: { label: string; children: React.ReactNode }) {
@@ -38,12 +39,12 @@ function Meta({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-export function CaptureDetail({ captureId, placeholder, backHref, onDeleted }: CaptureDetailProps) {
+export function CaptureDetail({ captureId, placeholder, backHref, onDeleted, onUnfavorited }: CaptureDetailProps) {
   // After a delete the cache entry is removed; stop observing it so it is not refetched (404).
   const [deleted, setDeleted] = useState(false);
   const query = useCapture(captureId, !deleted);
   const { data: workspaces } = useWorkspaces();
-  const update = useUpdateCapture(captureId);
+  const setFavorite = useSetCaptureFavorite();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const capture = query.data ?? placeholder;
@@ -99,15 +100,17 @@ export function CaptureDetail({ captureId, placeholder, backHref, onDeleted }: C
               size="icon-sm"
               aria-label={capture.is_favorite ? "Remove from favorites" : "Add to favorites"}
               aria-pressed={capture.is_favorite}
-              disabled={update.isPending}
-              onClick={() =>
-                update.mutate(
-                  { is_favorite: !capture.is_favorite },
-                  { onError: (e) => toast.error(e.message) },
-                )
-              }
+              onClick={() => {
+                const isFavorite = !capture.is_favorite;
+                setFavorite.mutate({ capture, isFavorite });
+                // On the Favorites page the capture leaves the list, so its detail goes too.
+                if (!isFavorite) onUnfavorited?.();
+              }}
             >
-              <Heart aria-hidden="true" className={cn(capture.is_favorite && "fill-red-500 text-red-500")} />
+              <Heart
+                aria-hidden="true"
+                className={cn("transition-colors duration-150", capture.is_favorite && "fill-red-500 text-red-500")}
+              />
             </Button>
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil aria-hidden="true" />

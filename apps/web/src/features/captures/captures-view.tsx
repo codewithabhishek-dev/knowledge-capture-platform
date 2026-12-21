@@ -131,6 +131,7 @@ export function CapturesView({ favoritesOnly = false }: { favoritesOnly?: boolea
               placeholder={list.data?.find((c) => c.id === selectedId)}
               backHref={listHref}
               onDeleted={() => router.replace(listHref, { scroll: false })}
+              onUnfavorited={favoritesOnly ? () => router.replace(listHref, { scroll: false }) : undefined}
             />
           </section>
         ) : (
