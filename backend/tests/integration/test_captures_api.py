@@ -445,7 +445,7 @@ async def test_list_filters_by_workspace_and_type(
 
 
 async def test_favourite_flag_toggles_filters_the_list_and_keeps_updated_at(
-    client: AsyncClient, sign_in: SignIn, alice: UUID, bob: UUID
+    client: AsyncClient, connection: AsyncConnection, sign_in: SignIn, alice: UUID, bob: UUID
 ) -> None:
     sign_in(alice)
     inbox = await _workspace(client)
@@ -453,12 +453,19 @@ async def test_favourite_flag_toggles_filters_the_list_and_keeps_updated_at(
     starred = await _capture(client, inbox, title="starred")
     assert starred["is_favorite"] is False
 
+    # The test runs in one transaction, where now() never advances; an old timestamp makes
+    # "updated_at changed" observable.
+    old = "2020-01-01T00:00:00Z"
+    await connection.execute(
+        text("UPDATE captures SET updated_at = :old WHERE id = :id"),
+        {"old": old, "id": starred["id"]},
+    )
     url = f"/api/v1/captures/{starred['id']}"
     response = await client.patch(url, json={"is_favorite": True})
     assert response.status_code == 200
     assert response.json()["is_favorite"] is True
     # Starring is not an edit.
-    assert response.json()["updated_at"] == starred["updated_at"]
+    assert response.json()["updated_at"].startswith("2020-01-01T00:00:00")
     assert response.json()["title"] == "starred"
 
     favourites = (await client.get("/api/v1/captures?is_favorite=true")).json()
@@ -471,7 +478,7 @@ async def test_favourite_flag_toggles_filters_the_list_and_keeps_updated_at(
     # A real edit still bumps updated_at and keeps the flag.
     edited = await client.patch(url, json={"title": "renamed"})
     assert edited.json()["is_favorite"] is True
-    assert edited.json()["updated_at"] != starred["updated_at"]
+    assert not edited.json()["updated_at"].startswith("2020-01-01")
 
     unstarred = await client.patch(url, json={"is_favorite": False})
     assert unstarred.json()["is_favorite"] is False
