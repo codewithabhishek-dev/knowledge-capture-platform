@@ -1,12 +1,15 @@
 import {
+  PairingError,
+  completePairing,
   connectExtensionAccount,
   disconnectExtensionAccount,
   getExtensionSession,
+  preparePairing,
   webAppOrigin,
 } from "./auth";
 import { ExtensionApiError } from "./api";
 import { createCapture, loadOrganization, replaceCaptureTags } from "./capture-api";
-import { parseNewCapture, parseTagSet } from "./messages";
+import { parseConnectAccount, parseNewCapture, parsePrepareConnect, parseTagSet } from "./messages";
 import { restrictStorageToTrustedContexts } from "./storage-access";
 import { SAVE_MENU_ID, notifyFailure, openCaptureWindow, registerContextMenu } from "./context-capture";
 
@@ -78,27 +81,56 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return false;
 });
 
-// The website's "Connect Extension" button. It may only start the same connect flow the popup
-// starts (the user still approves on the consent page); nothing else, and no token, is exposed.
+// Messages from the website (only its own origin; see externally_connectable). They let the
+// signed-in website pair this extension with its user without opening the popup:
+//   CHECK_CONNECTION  who (if anyone) is the extension connected as
+//   PREPARE_CONNECT   public PKCE half for the website's /extension/authorize call
+//   CONNECT_ACCOUNT   the authorization code that call returned; the extension exchanges it
+// No token ever crosses this channel, and the backend decides the user from the website session.
 chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
-  if (sender.origin !== webAppOrigin() || message?.type !== "AUTH_CONNECT") return false;
-  void runTrustedAction(async () => ({
-    connected: (await connectAndReport({ openConnectedPage: false })).connected,
-  })).then(
-    sendResponse,
-  );
-  return true;
+  if (sender.origin !== webAppOrigin()) return false;
+
+  if (message?.type === "CHECK_CONNECTION") {
+    void runTrustedAction(async () => {
+      const session = await getExtensionSession();
+      return session ? { connected: true, user_id: session.user_id } : { connected: false };
+    }).then(sendResponse);
+    return true;
+  }
+
+  if (message?.type === "PREPARE_CONNECT") {
+    void runTrustedAction(async () => {
+      const { userId, replace } = parsePrepareConnect(message);
+      return preparePairing(userId, replace);
+    }).then(sendResponse);
+    return true;
+  }
+
+  if (message?.type === "CONNECT_ACCOUNT") {
+    void runTrustedAction(async () => {
+      const { code, state } = parseConnectAccount(message);
+      await completePairing(code, state);
+      return connectedStatus();
+    }).then(sendResponse);
+    return true;
+  }
+
+  return false;
 });
 
-async function connectAndReport(options?: { openConnectedPage: boolean }) {
-  await connectExtensionAccount(options);
+async function connectAndReport() {
+  await connectExtensionAccount();
+  return connectedStatus();
+}
+
+async function connectedStatus() {
   const session = await getExtensionSession();
   return { connected: session !== null, user_id: session?.user_id };
 }
 
 async function runTrustedAction<T>(
   action: () => Promise<T>,
-): Promise<{ data?: T; error?: string; status?: number }> {
+): Promise<{ data?: T; error?: string; status?: number; code?: string }> {
   try {
     await storageAccessReady;
     return { data: await action() };
@@ -107,6 +139,8 @@ async function runTrustedAction<T>(
       error: error instanceof Error ? error.message : "The extension request could not be completed.",
       // The popup shows the sign-in screen on 401 and a retry on network failure (0).
       status: error instanceof ExtensionApiError ? error.status : undefined,
+      // Lets the website tell an account mismatch from a plain failure.
+      code: error instanceof PairingError ? error.code : undefined,
     };
   }
 }

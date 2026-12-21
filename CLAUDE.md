@@ -46,9 +46,12 @@ content into the user's workspaces through a backend service.
 - Extension ↔ backend authorization: authorization code + PKCE (S256),
   extension sessions, rotating refresh tokens, logout and revocation, and a
   protected `GET /api/v1/extension/session` check.
-- Header "Connect Extension" tab (`apps/web/src/features/extension/connect-extension-tab.tsx`): shown while
-  `GET /extension/connection` reports no active session; click sends `AUTH_CONNECT` to the extension
-  (`NEXT_PUBLIC_EXTENSION_ID`, `externally_connectable`), which runs the normal PKCE flow without opening a tab.
+- Header "Connect Extension" tab (`apps/web/src/features/extension/connect-extension-tab.tsx`): a probe
+  (`CHECK_CONNECTION` via `NEXT_PUBLIC_EXTENSION_ID`, `externally_connectable`) tells unreachable / disconnected /
+  connected / connected-as-another-user / error. Disconnected: click pairs automatically with no popup
+  (`PREPARE_CONNECT` → `POST /extension/authorize` with the website session → `CONNECT_ACCOUNT`); another user:
+  confirm dialog, then `replace: true` (the old session is revoked). Unreachable and no backend session: "Install
+  Extension" (`NEXT_PUBLIC_EXTENSION_STORE_URL`, none invented) plus "Check again". See `apps/extension/README.md`.
 - Database schema (Alembic) for users, workspaces, captures, tags, and
   extension auth.
 - Website REST APIs (Supabase bearer token, backend-owned transactions):
@@ -426,6 +429,8 @@ search params). Master-detail layout: list left, reading pane right; below
   - The worker handles `AUTH_STATUS`, `AUTH_CONNECT`, `AUTH_DISCONNECT` (sent
     by the popup) and `PING`. It rejects senders that fail
     `isTrustedExtensionPage` and replies with `{ data } | { error }`.
+  - Website messages (`onMessageExternal`: `CHECK_CONNECTION`, `PREPARE_CONNECT`, `CONNECT_ACCOUNT`) are
+    accepted only from the website origin; replies add an optional `code` (`account_mismatch`).
   - New message types must follow the same sender validation and reply shape.
   - Messages from content scripts, once added, are untrusted input.
 - Config: `VITE_API_URL` and `VITE_WEB_APP_URL` are public URLs, not secrets.

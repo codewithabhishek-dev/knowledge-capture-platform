@@ -187,8 +187,16 @@ also opens the website's extension-connected page with workspace and library lin
 ## Connecting from the website
 
 The manifest's `externally_connectable.matches` is generated from `VITE_WEB_APP_URL` (website origin
-only). The service worker accepts one external message, `{ type: "AUTH_CONNECT" }`, from that origin
-and runs the same PKCE flow as the popup (the user still approves on the consent page). Unlike a
-popup-started connection, it does not open the "extension connected" tab, so the user stays on the
-current website page. The website needs `NEXT_PUBLIC_EXTENSION_ID` (the extension's Chrome id) to
-address the extension; without it the "Connect Extension" tab explains how to connect from the toolbar.
+only). The service worker answers three external messages from that origin and nothing else:
+
+| Message | Reply |
+|---|---|
+| `CHECK_CONNECTION` | `{ connected, user_id? }` (who the extension is connected as) |
+| `PREPARE_CONNECT { userId, replace }` | the public PKCE half `{ client_id, redirect_uri, code_challenge, state }`; error code `account_mismatch` if connected as another user and `replace` is not true |
+| `CONNECT_ACCOUNT { code, state }` | exchanges the code at `/extension/token` with the stored verifier, stores the tokens, revokes a replaced session, answers `{ connected, user_id }` |
+
+Pairing: the website calls `PREPARE_CONNECT`, sends the challenge to `POST /extension/authorize` with
+the signed-in user's Supabase token (the backend binds the single-use, 120 s code to that user),
+then sends the code in `CONNECT_ACCOUNT`. No popup or consent page is involved, and no token or
+verifier crosses the message channel. The website needs `NEXT_PUBLIC_EXTENSION_ID` (the extension's
+Chrome id), and `NEXT_PUBLIC_EXTENSION_STORE_URL` for the "Install Extension" button.

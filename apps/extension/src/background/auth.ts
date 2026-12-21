@@ -3,6 +3,9 @@ import { rateLimitMessage, retryAfterSeconds } from "./rate-limit";
 
 const TOKEN_STORAGE_KEY = "extensionAuthTokens";
 const PENDING_STORAGE_KEY = "pendingExtensionAuthorization";
+const PAIRING_STORAGE_KEY = "pendingExtensionPairing";
+// Matches the backend's authorization-code lifetime: a pairing that outlives its code is useless.
+const PAIRING_LIFETIME_MS = 120_000;
 const ACCESS_TOKEN_REFRESH_WINDOW_MS = 60_000;
 const DEFAULT_SCOPE = "capture:read capture:write";
 
@@ -16,6 +19,27 @@ type StoredTokens = {
 
 type PendingAuthorization = {
   codeVerifier: string;
+  state: string;
+};
+
+type PendingPairing = PendingAuthorization & { expiresAt: number };
+
+export type PairingErrorCode = "account_mismatch" | "pairing_expired";
+
+/** A pairing request the extension refuses; `code` lets the website show the matching prompt. */
+export class PairingError extends Error {
+  constructor(
+    readonly code: PairingErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export type PairingRequest = {
+  client_id: string;
+  redirect_uri: string;
+  code_challenge: string;
   state: string;
 };
 
@@ -112,6 +136,70 @@ async function openConnectedPage(): Promise<void> {
   }
 }
 
+/**
+ * Website-initiated connect, step 1 of 2. Creates the PKCE pair and returns only its public half;
+ * the website uses it to obtain an authorization code for the signed-in user (`/extension/authorize`)
+ * and hands the code back through `completePairing`. The verifier never leaves the extension.
+ *
+ * `expectedUserId` is the website user's id, used only to avoid silently replacing another
+ * account. It grants nothing: the backend binds the code to the user who authenticated.
+ */
+export async function preparePairing(expectedUserId: string, replace: boolean): Promise<PairingRequest> {
+  const current = await getExtensionSession();
+  if (current && current.user_id !== expectedUserId && !replace) {
+    throw new PairingError("account_mismatch", "The extension is connected to a different account.");
+  }
+  const { codeVerifier, codeChallenge, state } = await generatePkce();
+  const pending: PendingPairing = { codeVerifier, state, expiresAt: Date.now() + PAIRING_LIFETIME_MS };
+  await chrome.storage.session.set({ [PAIRING_STORAGE_KEY]: pending });
+  return {
+    client_id: chrome.runtime.id,
+    redirect_uri: chrome.identity.getRedirectURL(),
+    code_challenge: codeChallenge,
+    state,
+  };
+}
+
+/**
+ * Step 2: exchanges the website's authorization code for tokens (the normal `/extension/token`
+ * exchange, so the backend checks expiry, single use, client and PKCE). A previous session is
+ * revoked once the new one is stored.
+ */
+export async function completePairing(code: string, state: string): Promise<void> {
+  const values = await chrome.storage.session.get(PAIRING_STORAGE_KEY);
+  const pending = values[PAIRING_STORAGE_KEY] as PendingPairing | undefined;
+  // A pairing is single use even when the exchange fails: the code is spent either way.
+  await chrome.storage.session.remove(PAIRING_STORAGE_KEY);
+  if (!pending || pending.expiresAt <= Date.now() || pending.state !== state) {
+    throw new PairingError("pairing_expired", "The connection request expired. Please try again.");
+  }
+
+  const clientId = chrome.runtime.id;
+  let response: TokenResponse;
+  try {
+    response = await postJson<TokenResponse>("/extension/token", {
+      grant_type: "authorization_code",
+      code,
+      code_verifier: pending.codeVerifier,
+      client_id: clientId,
+      redirect_uri: chrome.identity.getRedirectURL(),
+    });
+  } catch (error) {
+    // 400 means the backend refused the code: expired, already used, or not issued for this extension.
+    if (error instanceof ApiResponseError && error.status === 400) {
+      throw new PairingError("pairing_expired", "The connection request expired. Please try again.");
+    }
+    throw error;
+  }
+  const previous = await readTokens();
+  await storeTokens(response, clientId);
+  if (previous) {
+    // The new session is already stored, so failing to revoke the old one must not fail the
+    // connect; the old session simply expires on its own (30 days at most).
+    await revokeSession(previous).catch(() => undefined);
+  }
+}
+
 export async function getExtensionSession(): Promise<ExtensionSession | null> {
   const stored = await readTokens();
   if (!stored) return null;
@@ -166,24 +254,27 @@ export async function getValidAccessToken(forceRefresh = false): Promise<string 
 
 export async function disconnectExtensionAccount(): Promise<void> {
   const tokens = await readTokens();
-  if (tokens) {
-    try {
-      await postJson<{ revoked: boolean }>("/extension/logout", {
-        refresh_token: tokens.refreshToken,
-        client_id: tokens.clientId,
-      });
-    } catch (error) {
-      // A rate-limited (429) logout did not revoke anything, so keep the tokens and let the
-      // user retry instead of reporting a disconnect that left the session active.
-      if (error instanceof ApiResponseError && error.status === 429) throw error;
-      if (!(error instanceof ApiResponseError) || error.status >= 500) {
-        throw new Error("The extension could not revoke its session. Check your connection and try again.");
-      }
-    }
-  }
+  if (tokens) await revokeSession(tokens);
   await clearTokens();
   await chrome.storage.session.remove(PENDING_STORAGE_KEY);
   await openDisconnectedPage();
+}
+
+/** Revokes a session on the backend; throws when it could not be confirmed revoked or retried. */
+async function revokeSession(tokens: StoredTokens): Promise<void> {
+  try {
+    await postJson<{ revoked: boolean }>("/extension/logout", {
+      refresh_token: tokens.refreshToken,
+      client_id: tokens.clientId,
+    });
+  } catch (error) {
+    // A rate-limited (429) logout did not revoke anything, so keep the tokens and let the
+    // user retry instead of reporting a disconnect that left the session active.
+    if (error instanceof ApiResponseError && error.status === 429) throw error;
+    if (!(error instanceof ApiResponseError) || error.status >= 500) {
+      throw new Error("The extension could not revoke its session. Check your connection and try again.");
+    }
+  }
 }
 
 async function openDisconnectedPage(): Promise<void> {

@@ -45,3 +45,20 @@ export function parseTagSet(value: unknown): { captureId: string; tagIds: string
   }
   return { captureId: v.captureId, tagIds: v.tagIds as string[] };
 }
+
+export function parsePrepareConnect(value: unknown): { userId: string; replace: boolean } {
+  const v = (value ?? {}) as Record<string, unknown>;
+  if (!isUuid(v.userId)) throw new Error("The connection request could not be read.");
+  return { userId: v.userId, replace: v.replace === true };
+}
+
+// Same shape the backend issues (43 URL-safe characters); anything else is rejected before any API call.
+const OPAQUE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+export function parseConnectAccount(value: unknown): { code: string; state: string } {
+  const v = (value ?? {}) as Record<string, unknown>;
+  if (typeof v.code !== "string" || !OPAQUE_TOKEN.test(v.code) || typeof v.state !== "string" || !OPAQUE_TOKEN.test(v.state)) {
+    throw new Error("The connection request could not be read.");
+  }
+  return { code: v.code, state: v.state };
+}

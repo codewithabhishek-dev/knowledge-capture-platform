@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  PairingError,
+  completePairing,
   connectExtensionAccount,
   disconnectExtensionAccount,
   getExtensionSession,
   getValidAccessToken,
+  preparePairing,
 } from "./auth";
 
 const clientId = "a".repeat(32);
@@ -314,5 +317,91 @@ describe("extension token lifecycle", () => {
       expect(await getValidAccessToken()).toBeNull();
       expect(localStorage.extensionAuthTokens).toBeUndefined();
     });
+  });
+});
+
+describe("website-initiated pairing", () => {
+  const userId = "11111111-1111-4111-8111-111111111111";
+  const otherUserId = "22222222-2222-4222-8222-222222222222";
+  const code = "K".repeat(43);
+
+  function sessionFor(user: string) {
+    return response({ user_id: user, session_id: "s", client_id: clientId, scope: "capture:read" });
+  }
+
+  it("prepares a PKCE pair, keeps the verifier in session storage and exposes only the challenge", async () => {
+    const request = await preparePairing(userId, false);
+
+    expect(request).toMatchObject({ client_id: clientId, redirect_uri: redirectUri });
+    expect(request.code_challenge).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const pending = sessionStorage.pendingExtensionPairing as { codeVerifier: string; state: string };
+    expect(pending.state).toBe(request.state);
+    expect(JSON.stringify(request)).not.toContain(pending.codeVerifier);
+  });
+
+  it("refuses to replace another account unless the user confirmed, and does not store a pairing", async () => {
+    setTokens({ accessExpiresAt: Date.now() + 600_000 });
+    vi.mocked(fetch).mockResolvedValue(sessionFor(otherUserId));
+
+    await expect(preparePairing(userId, false)).rejects.toMatchObject({ code: "account_mismatch" });
+    expect(sessionStorage.pendingExtensionPairing).toBeUndefined();
+
+    await expect(preparePairing(userId, true)).resolves.toMatchObject({ client_id: clientId });
+  });
+
+  it("exchanges the code with the stored verifier, stores the tokens and revokes the replaced session", async () => {
+    setTokens({ accessExpiresAt: Date.now() + 600_000 });
+    vi.mocked(fetch).mockResolvedValueOnce(sessionFor(otherUserId));
+    const { state } = await preparePairing(userId, true);
+    const verifier = (sessionStorage.pendingExtensionPairing as { codeVerifier: string }).codeVerifier;
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(response(tokenResponse))
+      .mockResolvedValueOnce(response({ revoked: true }));
+
+    await completePairing(code, state);
+
+    const [tokenCall, logoutCall] = vi.mocked(fetch).mock.calls.slice(1);
+    expect(String(tokenCall[0])).toContain("/extension/token");
+    expect(JSON.parse(String(tokenCall[1]?.body))).toMatchObject({ code, code_verifier: verifier, client_id: clientId });
+    expect(String(logoutCall[0])).toContain("/extension/logout");
+    expect(JSON.parse(String(logoutCall[1]?.body)).refresh_token).toBe("old-refresh-token");
+    expect(localStorage.extensionAuthTokens).toMatchObject({ refreshToken: "new-refresh-token" });
+    expect(sessionStorage.pendingExtensionPairing).toBeUndefined();
+  });
+
+  it("still connects when revoking the previous session fails", async () => {
+    setTokens({ accessExpiresAt: Date.now() + 600_000 });
+    vi.mocked(fetch).mockResolvedValueOnce(sessionFor(otherUserId));
+    const { state } = await preparePairing(userId, true);
+    vi.mocked(fetch).mockResolvedValueOnce(response(tokenResponse)).mockResolvedValueOnce(response({}, 503));
+
+    await completePairing(code, state);
+
+    expect(localStorage.extensionAuthTokens).toMatchObject({ refreshToken: "new-refresh-token" });
+  });
+
+  it("reports an expired or reused code (backend 400) and keeps the existing session", async () => {
+    setTokens({ accessExpiresAt: Date.now() + 600_000 });
+    vi.mocked(fetch).mockResolvedValueOnce(sessionFor(userId));
+    const { state } = await preparePairing(userId, false);
+    vi.mocked(fetch).mockResolvedValueOnce(response({ detail: "Invalid" }, 400));
+
+    await expect(completePairing(code, state)).rejects.toBeInstanceOf(PairingError);
+    expect(localStorage.extensionAuthTokens).toMatchObject({ refreshToken: "old-refresh-token" });
+  });
+
+  it("rejects a wrong state, a missing pairing and a pairing past its lifetime without calling the API", async () => {
+    await expect(completePairing(code, "S".repeat(43))).rejects.toMatchObject({ code: "pairing_expired" });
+
+    const { state } = await preparePairing(userId, false);
+    await expect(completePairing(code, "X".repeat(43))).rejects.toMatchObject({ code: "pairing_expired" });
+
+    // The failed attempt spent the pairing, so a later correct state cannot reuse it.
+    await expect(completePairing(code, state)).rejects.toMatchObject({ code: "pairing_expired" });
+
+    await preparePairing(userId, false);
+    (sessionStorage.pendingExtensionPairing as { expiresAt: number }).expiresAt = Date.now() - 1;
+    await expect(completePairing(code, state)).rejects.toMatchObject({ code: "pairing_expired" });
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
