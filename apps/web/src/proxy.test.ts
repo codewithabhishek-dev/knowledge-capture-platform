@@ -63,14 +63,14 @@ describe("authentication proxy", () => {
     expect(response.headers.get("cache-control")).toContain("no-store");
   });
 
-  it("fails closed when Supabase cannot verify a session", async () => {
+  it("lets the page load when Supabase cannot verify a session in time", async () => {
     vi.mocked(updateSupabaseProxySession).mockRejectedValue(new Error("network failure"));
 
     const response = await proxy(new NextRequest("http://localhost:3000/app"));
 
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({
-      detail: "We could not verify your sign-in. Please try again.",
-    });
+    // Not a 503 and not a redirect: the client-side check and the backend still protect data.
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("cache-control")).toContain("no-store");
   });
 });

@@ -10,7 +10,7 @@ from uuid import UUID
 import httpx
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from supabase import Client, create_client
+from supabase import Client, ClientOptions, create_client
 from supabase_auth.errors import AuthApiError, AuthError, AuthRetryableError
 
 from knowledge_capture.core.config import settings
@@ -26,6 +26,12 @@ AUTH_CACHE_TTL_SECONDS = 30
 AUTH_CACHE_MAX_ENTRIES = 1000
 _auth_cache: dict[str, tuple[float, "AuthenticatedUser"]] = {}
 _auth_cache_lock = threading.Lock()  # get_current_user runs in the thread pool
+# A first page load sends ~10 parallel requests with one token. Without this, each one misses the
+# cache and calls Supabase Auth; with it, one call is made and the others wait for its result.
+_verify_locks: dict[str, threading.Lock] = {}
+# Upper bound for one Supabase Auth call, so a stalled upstream becomes a 503 (which the web
+# application shows with a Retry action) instead of a request that never answers.
+SUPABASE_AUTH_TIMEOUT_SECONDS = 10
 
 
 @dataclass(frozen=True)
@@ -40,12 +46,27 @@ class AuthenticatedUser:
 def get_supabase_client() -> Client | None:
     if not settings.SUPABASE_URL or not settings.SUPABASE_PUBLISHABLE_KEY:
         return None
-    return create_client(settings.SUPABASE_URL, settings.SUPABASE_PUBLISHABLE_KEY)
+    return create_client(
+        settings.SUPABASE_URL,
+        settings.SUPABASE_PUBLISHABLE_KEY,
+        options=ClientOptions(httpx_client=httpx.Client(timeout=SUPABASE_AUTH_TIMEOUT_SECONDS)),
+    )
 
 
 def clear_auth_cache() -> None:
     with _auth_cache_lock:
         _auth_cache.clear()
+        _verify_locks.clear()
+
+
+def _verify_lock(key: str) -> threading.Lock:
+    with _auth_cache_lock:
+        return _verify_locks.setdefault(key, threading.Lock())
+
+
+def _release_verify_lock(key: str) -> None:
+    with _auth_cache_lock:
+        _verify_locks.pop(key, None)
 
 
 def _cache_key(token: str) -> str:
@@ -94,8 +115,21 @@ def get_current_user(
     if (cached := _cached_user(cache_key)) is not None:
         return cached
 
+    # Parallel requests with the same token take turns: the first verifies, the rest then find
+    # the cached user. A failed verification caches nothing, so the next one tries again.
+    lock = _verify_lock(cache_key)
     try:
-        response = supabase_client.auth.get_user(credentials.credentials)
+        with lock:
+            if (cached := _cached_user(cache_key)) is not None:
+                return cached
+            return _verify_with_supabase(credentials.credentials, cache_key, supabase_client)
+    finally:
+        _release_verify_lock(cache_key)
+
+
+def _verify_with_supabase(token: str, cache_key: str, supabase_client: Client) -> AuthenticatedUser:
+    try:
+        response = supabase_client.auth.get_user(token)
     except AuthApiError as exc:
         if exc.status is not None and exc.status >= status.HTTP_500_INTERNAL_SERVER_ERROR:
             logger.warning("Supabase Auth returned a server error (status=%s)", exc.status)

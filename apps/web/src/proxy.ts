@@ -20,10 +20,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   try {
     session = await updateSupabaseProxySession(request);
   } catch {
-    return NextResponse.json(
-      { detail: "We could not verify your sign-in. Please try again." },
-      { status: 503, headers: { "Cache-Control": "no-store" } },
-    );
+    // Supabase was slow or unreachable, so the sign-in could not be checked here. Let the page
+    // load instead of answering 503: the client-side session check (useAuthSession) still
+    // redirects signed-out users, and every API call is authorized by the backend (see S5).
+    return NextResponse.next({ headers: { "Cache-Control": "private, no-store, max-age=0" } });
   }
 
   const destination = getAuthRouteRedirect(
