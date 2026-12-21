@@ -1,5 +1,5 @@
 import { MAX_CONTENT_LENGTH, MAX_TITLE_LENGTH, MAX_URL_LENGTH, isHttpUrl, type PageInfo } from "./page-info";
-import { hasMarkdownStructure, structureContent, type CaptureContentFormat, type Workspace } from "@knowledge-capture/shared";
+import type { CaptureContentFormat, Workspace } from "@knowledge-capture/shared";
 import type { NewCapture } from "../background/capture-api";
 
 export interface CaptureDraft {
@@ -29,16 +29,15 @@ export function buildCapture(
   if (!draft.workspaceId) return { error: "Choose a workspace." };
   if (page.url.length > MAX_URL_LENGTH || !isHttpUrl(page.url)) return { error: "This page's address cannot be saved." };
 
-  const structuredContent = structureContent(content);
-  if (structuredContent.length > MAX_CONTENT_LENGTH) return { error: "The structured selection is too long to save (over 1,000,000 characters)." };
   return {
     capture: {
       client_capture_id: clientCaptureId,
       workspace_id: draft.workspaceId,
       capture_type: "selection",
-      content_format: draft.contentFormat ?? (hasMarkdownStructure(structuredContent) ? "markdown" : "text"),
+      // The content is saved exactly as reviewed in the popup; it is never re-structured here.
+      content_format: draft.contentFormat ?? "text",
       title,
-      content: structuredContent,
+      content,
       source_url: page.url,
       source_title: page.title.slice(0, MAX_TITLE_LENGTH) || null,
       source_favicon_url: page.faviconUrl,

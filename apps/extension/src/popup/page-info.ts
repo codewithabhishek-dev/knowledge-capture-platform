@@ -11,7 +11,7 @@ export const MAX_URL_LENGTH = 2048;
 export interface PageInfo {
   url: string;
   title: string;
-  /** The selected text, trimmed at both ends and otherwise exactly as selected. */
+  /** The selected text, exactly as selected apart from `trimSelection` at both ends. */
   selection: string;
   /** Serialized selected markup, when readable, used only to recover headings, lists and links. */
   selectionHtml?: string;
@@ -39,18 +39,61 @@ export type PageReadResult =
   | { kind: "blocked"; message: string }
   | { kind: "failed"; message: string };
 
+/**
+ * Trims a selection without rewriting it: blank lines and trailing spaces at the ends go, and
+ * so does leading indentation of a single-line selection. The indentation of a multi-line
+ * selection is kept, because it is meaningful (code, nested lists).
+ */
+export function trimSelection(value: string): string {
+  const withoutBlankLines = value.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
+  return withoutBlankLines.includes("\n") ? withoutBlankLines : withoutBlankLines.trimStart();
+}
+
 /** Runs inside the page (injected), so it must not reference anything outside itself. */
 export function readSelectionInPage(): PageReading {
   const pageSelection = window.getSelection();
   let selection = pageSelection?.toString() ?? "";
   let selectionHtml = "";
   try {
-    if (pageSelection?.rangeCount) {
-      const container = document.createElement("div");
-      container.appendChild(pageSelection.getRangeAt(0).cloneContents());
-      // The serialized markup is used as parser input, never injected into the extension UI.
-      if (container.innerHTML.length <= 1_000_000) selectionHtml = container.innerHTML;
+    const container = document.createElement("div");
+    // Firefox selects table cells as one range each, so every range is read, not only the first.
+    for (let index = 0; pageSelection && index < pageSelection.rangeCount; index++) {
+      const range = pageSelection.getRangeAt(index);
+      let fragment: Node = range.cloneContents();
+      // cloneContents() drops the ancestors of a partial selection. Without them a selection
+      // inside <pre>/<code>/<a> loses its meaning, and loose <li>/<td> elements are discarded
+      // by the HTML parser. Re-create just those ancestors as empty shells (the markup is only
+      // parsed as data later, never rendered), not the surrounding page structure.
+      const inlineShells = new Set(["PRE", "CODE", "A"]);
+      const structureShells = new Set(["UL", "OL", "TABLE", "TBODY", "THEAD", "TFOOT", "TR"]);
+      let ancestor: Node | null = range.commonAncestorContainer;
+      if (ancestor.nodeType !== Node.ELEMENT_NODE) ancestor = ancestor.parentElement;
+      // List and table shells matter only while they directly enclose the range: once any
+      // other element has been passed, an outer list or table is just page context.
+      let directlyInStructure = true;
+      while (ancestor instanceof Element && ancestor !== document.body && ancestor !== document.documentElement) {
+        const isStructure = structureShells.has(ancestor.tagName);
+        if (!isStructure) directlyInStructure = false;
+        if (inlineShells.has(ancestor.tagName) || (directlyInStructure && isStructure)) {
+          const shell = ancestor.cloneNode(false);
+          shell.appendChild(fragment);
+          fragment = shell;
+        }
+        ancestor = ancestor.parentElement;
+      }
+      container.appendChild(fragment);
     }
+    // Links become absolute here, where the page's own base URL is known.
+    for (const link of Array.from(container.querySelectorAll("a[href]"))) {
+      const href = link.getAttribute("href") ?? "";
+      try {
+        link.setAttribute("href", new URL(href, document.baseURI).href);
+      } catch {
+        link.removeAttribute("href");
+      }
+    }
+    // The serialized markup is used as parser input, never injected into the extension UI.
+    if (container.innerHTML.length <= 1_000_000) selectionHtml = container.innerHTML;
   } catch {
     selectionHtml = "";
   }
@@ -98,13 +141,34 @@ export function parsePageInfo(raw: unknown, tab: { url?: string; title?: string 
   const url = typeof value.url === "string" && value.url ? value.url : (tab.url ?? "");
   if (!isHttpUrl(url)) return null;
 
-  const selection = typeof value.selection === "string" ? value.selection.trim() : "";
+  const selection = typeof value.selection === "string" ? trimSelection(value.selection) : "";
   const selectionHtml = typeof value.selectionHtml === "string" && value.selectionHtml.length <= 1_000_000
     ? value.selectionHtml
     : undefined;
   const pageTitle = typeof value.title === "string" ? value.title.trim() : "";
   const title = pageTitle || tab.title?.trim() || new URL(url).hostname;
   return { url, title, selection, ...(selectionHtml ? { selectionHtml } : {}), faviconUrl: faviconFor(value, url) };
+}
+
+/**
+ * The selection can live in an iframe (embedded documents, editors, web apps), where the top
+ * frame's getSelection() is empty. Every frame is read; page facts (title, address, icons) come
+ * from the top frame and the selection from the first frame that has one. If the browser will
+ * not script every frame, the top frame alone is read.
+ */
+async function readSelectionFromFrames(tabId: number): Promise<unknown> {
+  let results: chrome.scripting.InjectionResult[];
+  try {
+    results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: readSelectionInPage });
+  } catch {
+    results = await chrome.scripting.executeScript({ target: { tabId }, func: readSelectionInPage });
+  }
+  const readings = results.map((entry) => ({ frameId: entry.frameId, reading: entry.result as Partial<PageReading> | undefined }));
+  const top = readings.find((entry) => entry.frameId === 0)?.reading ?? readings[0]?.reading;
+  const withSelection =
+    top?.selection?.trim() ? top : readings.find((entry) => entry.reading?.selection?.trim())?.reading;
+  if (!top || !withSelection) return top;
+  return { ...top, selection: withSelection.selection, selectionHtml: withSelection.selectionHtml };
 }
 
 export async function readActivePage(): Promise<PageReadResult> {
@@ -130,11 +194,7 @@ export async function readTabPage(tab: chrome.tabs.Tab | undefined, fallbackSele
 
   let raw: unknown;
   try {
-    const [result] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: readSelectionInPage,
-    });
-    raw = result?.result;
+    raw = await readSelectionFromFrames(tab.id);
   } catch {
     // Chrome refuses to inject into some pages (the Web Store, other extensions' pages, error pages).
     if (!fallbackSelection) return { kind: "blocked", message: "Chrome does not allow extensions to read this page." };

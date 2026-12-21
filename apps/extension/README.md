@@ -121,8 +121,9 @@ reloads and restarts never duplicate the entry.
 **The menu click never saves anything.** It reads the selection, URL and title of the tab
 (`background/context-capture.ts`), keeps them in `chrome.storage.session` (`pending-capture.ts`)
 and opens a small extension window at `popup/index.html?capture=<id>`. That window is the same
-capture screen as the toolbar popup: an editable structured preview (headings, paragraphs, lists,
-code and selected links when the page exposes them), with a restore-original action,
+capture screen as the toolbar popup: an editable preview of the selection (when the page exposes the selected markup, its headings,
+lists, tables, code and links are kept; otherwise the text exactly as selected, with no guessed
+formatting), with a restore-original action,
 title, source title and URL, workspace (default preselected), any number of existing tags,
 **Save Capture** and **Cancel**. Only Save creates a capture.
 

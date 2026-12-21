@@ -81,9 +81,9 @@ describe("saveCapture", () => {
     expect(keys).toEqual([key, key]);
   });
 
-  it("saves the edited text, not the original selection", async () => {
+  it("saves the edited text with its line breaks, not the original selection", async () => {
     const worker = api();
     await saveCapture(worker, { page: { ...page, selection: "edited\ntext ✓" }, draft, tagIds: [], clientCaptureId: key });
-    expect(worker.createCapture.mock.calls[0][0]).toMatchObject({ content: "edited text ✓" });
+    expect(worker.createCapture.mock.calls[0][0]).toMatchObject({ content: "edited\ntext ✓" });
   });
 });

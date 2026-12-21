@@ -36,3 +36,11 @@ describe("pending capture hand-off", () => {
     expect(await readPendingCapture("bad")).toBeNull();
   });
 });
+
+describe("pending capture markup", () => {
+  it("keeps the selected markup so a right-click capture is structured like a toolbar capture", async () => {
+    const withHtml = { ...page, selectionHtml: "<ul><li>a</li></ul>" };
+    const id = await stashPendingCapture(withHtml);
+    expect(await readPendingCapture(id)).toEqual(withHtml);
+  });
+});

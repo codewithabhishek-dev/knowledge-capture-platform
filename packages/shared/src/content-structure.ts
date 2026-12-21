@@ -8,6 +8,26 @@ export interface StructureContentOptions {
 const IGNORED_HTML_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "SVG", "IFRAME", "BUTTON", "NAV"]);
 const BLOCK_TAGS = new Set(["ADDRESS", "ARTICLE", "ASIDE", "DIV", "DL", "DT", "DD", "FIGCAPTION", "FIGURE", "FOOTER", "FORM", "HEADER", "LI", "MAIN", "SECTION", "TABLE", "TBODY", "TFOOT", "THEAD"]);
 
+export interface SelectedContent {
+  content: string;
+  format: "text" | "markdown";
+}
+
+/**
+ * Turns a selection taken from a web page into capture content without guessing. Markup that
+ * the browser reported is converted structurally (what the user selected is what is kept);
+ * without markup the text is kept exactly, normalizing only line endings. None of the
+ * manual-entry heuristics of `structureContent` (all-caps headings, joining wrapped lines,
+ * guessing code, linkifying) are applied: they would rewrite what the user actually selected.
+ */
+export function selectionToContent(text: string, options: StructureContentOptions = {}): SelectedContent {
+  if (options.html && typeof DOMParser !== "undefined") {
+    const converted = htmlToMarkdown(options.html, options.baseUrl);
+    if (converted.trim()) return { content: converted, format: "markdown" };
+  }
+  return { content: text.replace(/\r\n?/g, "\n"), format: "text" };
+}
+
 /**
  * Turns selected or manually entered content into readable Markdown. Rules are intentionally
  * conservative: only semantic HTML, explicit Markdown, clear list syntax, and all-caps headings
