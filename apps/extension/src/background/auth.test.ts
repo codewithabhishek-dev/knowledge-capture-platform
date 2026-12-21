@@ -202,6 +202,33 @@ describe("extension token lifecycle", () => {
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/extension/refresh"))).toHaveLength(1);
   });
 
+  it("never sends a refresh token another caller already rotated (replay would revoke the session)", async () => {
+    setTokens({ accessExpiresAt: Date.now() + 600_000 });
+    const sessionBody = { user_id: "user-id", session_id: "session-id", client_id: clientId, scope: "capture:read" };
+    const refreshBodies: string[] = [];
+    let sessionCalls = 0;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).includes("/extension/refresh")) {
+        refreshBodies.push(String(init?.body));
+        return response(tokenResponse);
+      }
+      sessionCalls += 1;
+      if (sessionCalls === 1) {
+        // Another action (e.g. the popup loading workspaces) refreshes while this check is in flight.
+        await getValidAccessToken(true);
+        return response({ detail: "expired" }, 401);
+      }
+      return response(sessionBody);
+    });
+
+    const session = await getExtensionSession();
+
+    expect(session?.user_id).toBe("user-id");
+    expect(refreshBodies).toHaveLength(1);
+    expect(refreshBodies[0]).toContain("old-refresh-token");
+    expect(localStorage.extensionAuthTokens).toMatchObject({ refreshToken: tokenResponse.refresh_token });
+  });
+
   it("clears local tokens after a rejected refresh and treats the extension as disconnected", async () => {
     setTokens({ accessExpiresAt: Date.now() - 1_000 });
     vi.mocked(fetch).mockResolvedValueOnce(response({ detail: "invalid refresh token" }, 400));

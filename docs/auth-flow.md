@@ -166,6 +166,13 @@ and a rate-limited logout keeps them too instead of pretending to have revoked t
   JavaScript has no `chrome.storage` at all, and the service worker and popup can
   still read their own storage. Other Chrome versions were not tested
   (`setAccessLevel` needs Chrome 102+).
+- **Firefox** has no `setAccessLevel`. The storage adapter (`background/storage-access.ts`)
+  calls it wherever it exists and fails closed everywhere else, with one exception: a build
+  whose manifest declares a Firefox add-on id (`browser_specific_settings.gecko`) and no
+  content scripts may continue without it. That is acceptable because Firefox keeps extension
+  storage private to the extension (web pages cannot read it) and the Firefox build refuses to
+  build at all if a content script is declared. The Chrome build never takes this path. This
+  Firefox isolation is reasoned from Firefox's documented behaviour; it was not tested in a real Firefox.
 - The popup is a trusted context, so it *can* read the stored tokens. By design it
   does not: it only sends messages to the service worker, which rejects messages
   that do not come from an extension page (`isTrustedExtensionPage`).
@@ -229,6 +236,23 @@ through, recovery after the window). Not covered by an automated test: real Supa
    ```env
    EXTENSION_CLIENTS={"<extension-id>":"https://<extension-id>.chromiumapp.org/"}
    ```
+
+   For a **Firefox** build, register the add-on id and the redirect Firefox derives from it
+   (`https://<hash>.extensions.allizom.org/`, a single label under that host). Read the exact
+   value from the `redirect_uri` query parameter on the consent page, never guess it:
+
+   ```env
+   EXTENSION_CLIENTS={"<chrome-id>":"https://<chrome-id>.chromiumapp.org/","<addon-id>":"https://<hash>.extensions.allizom.org/"}
+   ```
+
+   The backend still requires an exact match with the allow-list entry, `https`, no query or
+   user info, and the redirect host that belongs to the kind of id (Chrome: `<id>.chromiumapp.org`,
+   Firefox: one label under `extensions.allizom.org`). A Firefox id can never use a Chrome host or
+   the reverse. CORS gets `chrome-extension://<id>` for Chrome-shaped ids only. A Firefox extension
+   origin is `moz-extension://<random-uuid>`, which cannot be derived from the id; extension pages
+   with host permission are not subject to CORS, so normally nothing is needed. If it is, list the
+   exact origin in `EXTENSION_ORIGINS` (a JSON list; wildcards are rejected at startup).
+   Firefox connects only from the popup (no `externally_connectable`).
 
 5. Add the website `/auth/callback` URL to the Supabase Auth redirect allowlist.
 6. In Supabase Dashboard, open Authentication > Providers > Email and disable

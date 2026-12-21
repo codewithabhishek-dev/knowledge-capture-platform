@@ -3,7 +3,6 @@
 import base64
 import hashlib
 import hmac
-import re
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
@@ -12,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from knowledge_capture.core.config import settings
+from knowledge_capture.core.extension_clients import redirect_host_matches_client
 from knowledge_capture.core.extension_tokens import (
     SESSION_LIFETIME,
     create_access_token,
@@ -310,11 +310,10 @@ def _validate_client(client_id: str, redirect_uri: str) -> None:
             detail="Unregistered extension client or redirect URI",
         ) from exc
     if (
-        re.fullmatch(r"[a-p]{32}", client_id) is None
-        or registered_redirect is None
+        registered_redirect is None
         or registered_redirect != redirect_uri
         or parts.scheme != "https"
-        or parts.hostname != f"{client_id}.chromiumapp.org"
+        or not redirect_host_matches_client(client_id, parts.hostname)
         or parts.path != "/"
         or parts.query
         or parts.username is not None

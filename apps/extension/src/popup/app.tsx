@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { BookMarkedIcon, MonitorIcon, MoonIcon, SunIcon } from "./icons";
 import { CaptureScreen } from "./capture-screen";
 import { ConnectScreen } from "./connect-screen";
+import { HostAccessScreen } from "./host-access-screen";
+import { hasApiHostAccess, requestApiHostAccess } from "./host-access";
 import { useTheme } from "./use-theme";
 import { worker } from "./worker";
 
 // "unreachable": the status check failed (offline, server down), so we do not know yet; the
 // user is not shown the sign-in screen as if they had been signed out.
-type Auth = "checking" | "connected" | "disconnected" | "unreachable";
+// "needs-access": the browser has not granted the API origin (Firefox), so no request can succeed.
+type Auth = "checking" | "connected" | "disconnected" | "unreachable" | "needs-access";
 
 const THEME_ICONS = { system: MonitorIcon, light: SunIcon, dark: MoonIcon } as const;
 const WORKSPACE_URL = new URL(
@@ -25,19 +28,42 @@ export function App() {
   const { preference, cycle } = useTheme();
   const ThemeIcon = THEME_ICONS[preference];
 
-  function checkStatus() {
+  async function checkStatus() {
     setAuth("checking");
     setError("");
-    worker
-      .authStatus()
-      .then((status) => setAuth(status.connected ? "connected" : "disconnected"))
-      .catch((cause: Error) => {
-        setError(cause.message);
-        setAuth("unreachable");
-      });
+    if (!(await hasApiHostAccess())) {
+      setAuth("needs-access");
+      return;
+    }
+    try {
+      const status = await worker.authStatus();
+      setAuth(status.connected ? "connected" : "disconnected");
+    } catch (cause) {
+      setError((cause as Error).message);
+      setAuth("unreachable");
+    }
   }
 
-  useEffect(checkStatus, []);
+  useEffect(() => {
+    void checkStatus();
+  }, []);
+
+  // Runs straight from the click, because browsers only show the permission prompt for a user gesture.
+  async function grantAccess() {
+    setBusy(true);
+    setError("");
+    try {
+      if (await requestApiHostAccess()) {
+        await checkStatus();
+      } else {
+        setError("Access was not granted, so the extension cannot reach Knowledge Capture.");
+      }
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function connect() {
     setBusy(true);
@@ -92,10 +118,11 @@ export function App() {
 
       {auth === "checking" && <p className="hint" role="status">Checking account connection...</p>}
       {auth === "unreachable" && (
-        <button type="button" className="button button-outline" onClick={checkStatus}>
+        <button type="button" className="button button-outline" onClick={() => void checkStatus()}>
           Try again
         </button>
       )}
+      {auth === "needs-access" && <HostAccessScreen busy={busy} onGrant={() => void grantAccess()} />}
       {auth === "disconnected" && <ConnectScreen busy={busy} onConnect={() => void connect()} />}
       {auth === "connected" && (
         <>

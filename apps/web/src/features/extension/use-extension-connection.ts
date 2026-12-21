@@ -6,6 +6,9 @@ import { requestExtensionConnect } from "@/features/extension/extension-bridge";
 import { EXTENSION_CONNECTED_FLAG } from "@/features/extension/connection-flag";
 import { setLocalFlag } from "@/hooks/use-local-flag";
 
+// 15 s matches the capture list refresh (LIBRARY_REFRESH_MS) and costs one cheap indexed query.
+const CONNECTION_POLL_MS = 15_000;
+
 export const extensionConnectionKey = ["extension", "connection"] as const;
 
 /**
@@ -19,6 +22,9 @@ export function useExtensionConnection() {
     queryFn: () => apiRequest<{ connected: boolean }>("/extension/connection"),
     staleTime: 0,
     refetchOnWindowFocus: true,
+    // The extension can be revoked or reconnected from its own popup or another tab; polling keeps
+    // this tab honest without a push channel. It pauses while the tab is hidden.
+    refetchInterval: CONNECTION_POLL_MS,
   });
 }
 
