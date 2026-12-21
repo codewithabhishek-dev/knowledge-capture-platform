@@ -185,7 +185,17 @@ async def list_captures(
         # websearch_to_tsquery never raises on user text (quotes, "or", "-word" are operators;
         # anything else is ignored), and the match uses the GIN index on search_vector.
         ts_query = func.websearch_to_tsquery("english", query.q)
-        statement = statement.where(Capture.search_vector.op("@@")(ts_query))
+        # search_vector covers only title and content, so a web capture is also matched on the
+        # page title and domain it came from (computed here: no schema change; per-user rows only).
+        source_vector = func.to_tsvector(
+            "english",
+            func.coalesce(Capture.source_title, "")
+            + " "
+            + func.coalesce(Capture.source_domain, ""),
+        )
+        statement = statement.where(
+            Capture.search_vector.op("@@")(ts_query) | source_vector.op("@@")(ts_query)
+        )
         if query.sort == "relevance":
             order_by = [func.ts_rank(Capture.search_vector, ts_query).desc(), *order_by]
 

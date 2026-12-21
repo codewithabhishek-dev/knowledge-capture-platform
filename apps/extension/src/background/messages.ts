@@ -16,7 +16,7 @@ export function parseNewCapture(value: unknown): NewCapture {
     !isUuid(v.client_capture_id) ||
     !isUuid(v.workspace_id) ||
     v.capture_type !== "selection" ||
-    v.content_format !== "text" ||
+    (v.content_format !== "text" && v.content_format !== "markdown") ||
     typeof v.title !== "string" ||
     typeof v.content !== "string" ||
     typeof v.source_url !== "string" ||
@@ -28,7 +28,7 @@ export function parseNewCapture(value: unknown): NewCapture {
     client_capture_id: v.client_capture_id,
     workspace_id: v.workspace_id,
     capture_type: "selection",
-    content_format: "text",
+    content_format: v.content_format,
     title: v.title,
     content: v.content,
     source_url: v.source_url,

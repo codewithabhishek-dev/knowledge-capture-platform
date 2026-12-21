@@ -26,6 +26,11 @@ describe("popup messages", () => {
     }
   });
 
+  it("accepts markdown content, which the popup sends for structured selections", () => {
+    expect(parseNewCapture({ ...valid, content_format: "markdown" }).content_format).toBe("markdown");
+    expect(() => parseNewCapture({ ...valid, content_format: "html" })).toThrow();
+  });
+
   it("rejects malformed captures", () => {
     for (const bad of [null, {}, { ...valid, workspace_id: "nope" }, { ...valid, capture_type: "note" }, { ...valid, content: 5 }, { ...valid, source_url: undefined }]) {
       expect(() => parseNewCapture(bad)).toThrow();
