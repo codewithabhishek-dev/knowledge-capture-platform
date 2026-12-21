@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Heart } from "lucide-react";
 import type { Capture } from "@knowledge-capture/shared";
 import { useCaptureTags } from "@/features/captures/use-captures";
 import { SourceFavicon } from "@/features/captures/source-favicon";
@@ -41,7 +42,12 @@ export function CaptureListItem({ capture, workspaceName, selected, href }: Capt
           {hasTags && (
             <span aria-hidden="true" className="absolute top-[11px] -left-4 bottom-0 w-px bg-muted-foreground/45" />
           )}
-          <p className="truncate text-sm font-medium">{capture.title}</p>
+          <p className="flex items-center gap-1.5 text-sm font-medium">
+            <span className="truncate">{capture.title}</span>
+            {capture.is_favorite && (
+              <Heart aria-label="Favorite" role="img" className="size-3.5 shrink-0 fill-red-500 text-red-500" />
+            )}
+          </p>
           {preview && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{preview}</p>}
           <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <SourceFavicon capture={capture} className="shrink-0" />

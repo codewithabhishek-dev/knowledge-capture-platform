@@ -444,6 +444,45 @@ async def test_list_filters_by_workspace_and_type(
     assert elsewhere["id"] not in {c["id"] for c in in_inbox}
 
 
+async def test_favourite_flag_toggles_filters_the_list_and_keeps_updated_at(
+    client: AsyncClient, sign_in: SignIn, alice: UUID, bob: UUID
+) -> None:
+    sign_in(alice)
+    inbox = await _workspace(client)
+    plain = await _capture(client, inbox, title="plain")
+    starred = await _capture(client, inbox, title="starred")
+    assert starred["is_favorite"] is False
+
+    url = f"/api/v1/captures/{starred['id']}"
+    response = await client.patch(url, json={"is_favorite": True})
+    assert response.status_code == 200
+    assert response.json()["is_favorite"] is True
+    # Starring is not an edit.
+    assert response.json()["updated_at"] == starred["updated_at"]
+    assert response.json()["title"] == "starred"
+
+    favourites = (await client.get("/api/v1/captures?is_favorite=true")).json()
+    assert [c["id"] for c in favourites] == [starred["id"]]
+    assert favourites[0]["is_favorite"] is True
+    others = (await client.get("/api/v1/captures?is_favorite=false")).json()
+    assert [c["id"] for c in others] == [plain["id"]]
+    assert len((await client.get("/api/v1/captures")).json()) == 2
+
+    # A real edit still bumps updated_at and keeps the flag.
+    edited = await client.patch(url, json={"title": "renamed"})
+    assert edited.json()["is_favorite"] is True
+    assert edited.json()["updated_at"] != starred["updated_at"]
+
+    unstarred = await client.patch(url, json={"is_favorite": False})
+    assert unstarred.json()["is_favorite"] is False
+    assert (await client.get("/api/v1/captures?is_favorite=true")).json() == []
+
+    # Another user cannot star it, and never sees it in their favourites.
+    sign_in(bob)
+    assert (await client.patch(url, json={"is_favorite": True})).status_code == 404
+    assert (await client.get("/api/v1/captures?is_favorite=true")).json() == []
+
+
 async def test_list_is_scoped_to_the_user(
     client: AsyncClient, sign_in: SignIn, alice: UUID, bob: UUID
 ) -> None:

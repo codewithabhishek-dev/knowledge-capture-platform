@@ -17,7 +17,7 @@ const tag = (id: string, name: string): Tag => ({ id, name, is_favorite: false, 
 const allTags = [tag("t1", "python"), tag("t2", "design"), tag("t3", "reading")];
 const capture: Capture = {
   id: "c1", workspace_id: "w1", client_capture_id: null, capture_type: "note", content_format: "text",
-  title: "My note", content: "Some body text", source_url: null, source_domain: null, source_title: null, source_favicon_url: null,
+  title: "My note", content: "Some body text", source_url: null, source_domain: null, source_title: null, source_favicon_url: null, is_favorite: false,
   captured_at: "2026-12-01T00:00:00Z", created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z",
 };
 

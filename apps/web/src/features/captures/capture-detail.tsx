@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, ExternalLink, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, Heart, Pencil, Trash2 } from "lucide-react";
 import type { Capture } from "@knowledge-capture/shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,10 +12,12 @@ import { CAPTURE_TYPE_LABELS, CONTENT_FORMAT_LABELS } from "@/features/captures/
 import { isHttpUrl } from "@/features/captures/capture-validation";
 import { DeleteCaptureDialog } from "@/features/captures/delete-capture-dialog";
 import { SourceFavicon } from "@/features/captures/source-favicon";
-import { useCapture } from "@/features/captures/use-captures";
+import { useCapture, useUpdateCapture } from "@/features/captures/use-captures";
 import { useWorkspaces } from "@/features/workspaces/use-workspaces";
 import { ApiError } from "@/lib/api-request";
 import { formatDateTime } from "@/lib/format-date";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import { MarkdownContent } from "@/features/captures/markdown-content";
 
 interface CaptureDetailProps {
@@ -41,6 +43,7 @@ export function CaptureDetail({ captureId, placeholder, backHref, onDeleted }: C
   const [deleted, setDeleted] = useState(false);
   const query = useCapture(captureId, !deleted);
   const { data: workspaces } = useWorkspaces();
+  const update = useUpdateCapture(captureId);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const capture = query.data ?? placeholder;
@@ -91,6 +94,21 @@ export function CaptureDetail({ captureId, placeholder, backHref, onDeleted }: C
             {capture.title}
           </h2>
           <div className="flex w-full shrink-0 items-center gap-1 sm:w-auto">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={capture.is_favorite ? "Remove from favorites" : "Add to favorites"}
+              aria-pressed={capture.is_favorite}
+              disabled={update.isPending}
+              onClick={() =>
+                update.mutate(
+                  { is_favorite: !capture.is_favorite },
+                  { onError: (e) => toast.error(e.message) },
+                )
+              }
+            >
+              <Heart aria-hidden="true" className={cn(capture.is_favorite && "fill-red-500 text-red-500")} />
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil aria-hidden="true" />
               Edit

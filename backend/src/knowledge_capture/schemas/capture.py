@@ -111,6 +111,7 @@ class CaptureUpdateRequest(BaseModel):
     source_url: SourceUrl | None = None
     source_title: SourceTitle | None = None
     source_favicon_url: FaviconUrl | None = None
+    is_favorite: bool | None = None
 
     _source_url_is_http = field_validator("source_url")(_validate_http_url)
     _favicon_url_is_safe = field_validator("source_favicon_url")(_validate_favicon_url)
@@ -118,7 +119,14 @@ class CaptureUpdateRequest(BaseModel):
     @model_validator(mode="after")
     def required_fields_cannot_be_null(self) -> "CaptureUpdateRequest":
         # Defaults are not validated, so this only fails when a required field is sent as null.
-        required = ("workspace_id", "capture_type", "content_format", "title", "content")
+        required = (
+            "workspace_id",
+            "capture_type",
+            "content_format",
+            "title",
+            "content",
+            "is_favorite",
+        )
         for name in required:
             if name in self.model_fields_set and getattr(self, name) is None:
                 raise ValueError(f"{name} cannot be null")
@@ -141,6 +149,7 @@ class CaptureResponse(BaseModel):
     source_domain: str | None
     source_title: str | None
     source_favicon_url: str | None
+    is_favorite: bool
     captured_at: datetime
     created_at: datetime
     updated_at: datetime
@@ -179,6 +188,8 @@ class CaptureListQuery(BaseModel):
     tag_ids: list[UUID] = Field(default_factory=list)
     capture_type: CaptureType | None = None
     content_format: ContentFormat | None = None
+    # True lists only favourites. False means "not favourites"; omit it for everything.
+    is_favorite: bool | None = None
     created_from: AwareDatetime | None = None
     created_to: AwareDatetime | None = None
     updated_from: AwareDatetime | None = None

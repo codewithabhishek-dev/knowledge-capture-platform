@@ -36,6 +36,7 @@ export interface Capture {
   source_title: string | null;
   /** The page's icon URL as saved by the client (http/https only), or null. */
   source_favicon_url: string | null;
+  is_favorite: boolean;
   captured_at: string;
   created_at: string;
   updated_at: string;

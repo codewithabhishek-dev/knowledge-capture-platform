@@ -82,8 +82,7 @@ content into the user's workspaces through a backend service.
 - `users` rows on website sign-up. They are created lazily: during extension
   authorization and on a user's first workspace or tag create.
 - Placeholder web routes (not in the sidebar, still "coming soon"):
-  `/app/favorites`, `/app/recent`, `/app/workspaces`. There is no
-  star, recent or archive support in the backend. No workspace rename UI, and no
+  `/app/recent`, `/app/workspaces`. There is no recent or archive support in the backend. No workspace rename UI, and no
   per-tag capture counts (the API offers none).
 - Capture Markdown is rendered as safe headings, paragraphs, lists, code and links. Saved HTML is
   still shown as plain text; it is never rendered as HTML.
@@ -345,8 +344,12 @@ always off (it used to follow `RELOAD` and slowed every request).
   into the `["captures","tags",id]` cache, so cards make no per-capture request.
 - **Favourite tags:** `tags.is_favorite` (migration `e5b8d2f4a6c1`, not applied anywhere yet) is set with
   `PATCH /tags/{id}` `{is_favorite}` (`useSetTagFavorite`). The star button on `/app/tags` toggles it;
-  `favouritesFirst` pins favourites first there and in the sidebar Tags list. This is separate from the
-  placeholder `/app/favorites` route, which is for captures and is still not implemented.
+  `favouritesFirst` pins favourites first there and in the sidebar Tags list.
+- **Favorite captures:** `captures.is_favorite` (migration `f1c9a3e7d204`, not applied anywhere yet) is set
+  with `PATCH /captures/{id}` `{is_favorite}` through `useUpdateCapture` (heart button in `CaptureDetail`;
+  red when set). `/app/favorites` (sidebar "Favorites") is `<CapturesView favoritesOnly />`: the normal
+  capture browser with `filters.isFavorite` (never in the URL) sent as `is_favorite=true`. A starring
+  PATCH keeps `updated_at`.
 - Gaps: no per-tag capture counts; only the first 100 tags are loaded; no inline tag creation in the dialog.
 
 ### Capture frontend (`apps/web/src/features/captures/`)
