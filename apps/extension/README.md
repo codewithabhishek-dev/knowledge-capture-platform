@@ -70,6 +70,30 @@ Chrome generates the callback from the installed extension ID through
 callback against `EXTENSION_CLIENTS`; it does not accept a callback supplied by
 an arbitrary client.
 
+## Firefox build
+
+One codebase builds for both browsers; only the manifest differs (`vite.firefox.config.ts`).
+
+```bash
+corepack pnpm --filter @knowledge-capture/extension build:firefox:dev   # writes dist-firefox/
+VITE_FIREFOX_ADDON_ID=<your-id> corepack pnpm --filter @knowledge-capture/extension build:firefox
+```
+
+- The Firefox manifest uses `background.scripts` (Chrome keeps `service_worker`), adds
+  `browser_specific_settings.gecko` and drops `externally_connectable`.
+- **Add-on id:** the `:dev` build uses the placeholder `knowledge-capture-dev@example.invalid`.
+  It is not a real identity: a production build refuses it and requires `VITE_FIREFOX_ADDON_ID`
+  (replace it with the permanent id before publishing).
+- **Register it in the backend** (`docs/auth-flow.md`): `EXTENSION_CLIENTS` needs the add-on id and the
+  `https://<hash>.extensions.allizom.org/` redirect, read from the consent page's `redirect_uri`.
+- **Connecting:** from the popup only. The website's "Connect Extension" button cannot reach a
+  Firefox extension.
+- **Host permission:** if Firefox has not granted the API origin, the popup shows "Allow access" and
+  requests it from the click.
+- **Temporary install:** `about:debugging#/runtime/this-firefox`, Load Temporary Add-on,
+  `dist-firefox/manifest.json`.
+- Not verified in a real Firefox yet; treat Firefox as unsupported until the manual checks pass.
+
 ## Capturing
 
 The popup (`src/popup/`) shows the active tab's title, URL and selected text,

@@ -13,6 +13,6 @@
       "@knowledge-capture/shared": ["../../packages/shared/src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.config.ts", "vite.firefox.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

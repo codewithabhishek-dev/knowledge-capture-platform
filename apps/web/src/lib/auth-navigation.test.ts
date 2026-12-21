@@ -87,6 +87,39 @@ describe("safe authentication navigation", () => {
     expect(validateExtensionAuthorization(search)).toContain("invalid");
   });
 
+  it("accepts a Firefox add-on id with its extensions.allizom.org callback and rejects mismatches", () => {
+    const firefoxId = "knowledge-capture-dev@example.invalid";
+    const firefoxCallback = `https://${"0".repeat(40)}.extensions.allizom.org/`;
+    const search = new URLSearchParams({
+      client_id: firefoxId,
+      redirect_uri: firefoxCallback,
+      response_type: "code",
+      code_challenge: "C".repeat(43),
+      code_challenge_method: "S256",
+      state,
+    });
+    expect(validateExtensionAuthorization(search)).toBeNull();
+
+    for (const bad of [
+      "https://attacker.example/",
+      `https://${clientId}.chromiumapp.org/`,
+      "https://a.b.extensions.allizom.org/",
+      "https://x.extensions.allizom.org.attacker.example/",
+      "http://abc.extensions.allizom.org/",
+      `${firefoxCallback}?x=1`,
+    ]) {
+      search.set("redirect_uri", bad);
+      expect(validateExtensionAuthorization(search)).toContain("callback");
+    }
+
+    // A Chrome id must keep its own host, and an id of neither shape is refused.
+    search.set("client_id", clientId);
+    search.set("redirect_uri", firefoxCallback);
+    expect(validateExtensionAuthorization(search)).toContain("callback");
+    search.set("client_id", "not a valid id");
+    expect(validateExtensionAuthorization(search)).toContain("invalid");
+  });
+
   it("checks callback origin, path, and original state", () => {
     expect(
       isExpectedExtensionCallback(`${callback}?code=abc&state=${state}`, callback, state),

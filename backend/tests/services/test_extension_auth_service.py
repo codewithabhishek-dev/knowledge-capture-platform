@@ -107,6 +107,101 @@ def test_authorization_rejects_unknown_client_and_redirect() -> None:
     assert invalid_redirect.value.status_code == 400
 
 
+FIREFOX_ID = "knowledge-capture-dev@example.invalid"
+FIREFOX_REDIRECT = f"https://{'0123456789abcdef' * 2}01234567.extensions.allizom.org/"
+
+
+def _register_firefox(monkeypatch: pytest.MonkeyPatch, redirect: str = FIREFOX_REDIRECT) -> None:
+    monkeypatch.setattr(
+        settings, "EXTENSION_CLIENTS", {CLIENT_ID: REDIRECT_URI, FIREFOX_ID: redirect}
+    )
+
+
+def test_firefox_client_is_accepted_only_with_its_registered_redirect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _register_firefox(monkeypatch)
+
+    callback = extension_auth.deny_authorization(
+        ExtensionDenyRequest(client_id=FIREFOX_ID, redirect_uri=FIREFOX_REDIRECT, state=STATE)
+    )
+
+    assert callback == f"{FIREFOX_REDIRECT}?error=access_denied&state={STATE}"
+
+
+@pytest.mark.parametrize(
+    ("allow_list", "client_id", "redirect_uri"),
+    [
+        # Valid shape and host, but the client is not in the allow-list.
+        ({FIREFOX_ID: FIREFOX_REDIRECT}, "other@example.invalid", FIREFOX_REDIRECT),
+        # Registered client, but a redirect that is not the registered one.
+        ({FIREFOX_ID: FIREFOX_REDIRECT}, FIREFOX_ID, "https://attacker.example/"),
+        # Registered by mistake with a foreign host: the host rules still reject it.
+        ({FIREFOX_ID: "https://attacker.example/"}, FIREFOX_ID, "https://attacker.example/"),
+        (
+            {FIREFOX_ID: "https://abc.extensions.allizom.org.attacker.example/"},
+            FIREFOX_ID,
+            "https://abc.extensions.allizom.org.attacker.example/",
+        ),
+        (
+            {FIREFOX_ID: "https://a.b.extensions.allizom.org/"},
+            FIREFOX_ID,
+            "https://a.b.extensions.allizom.org/",
+        ),
+        # A Chrome host is not valid for a Firefox client, and vice versa.
+        (
+            {FIREFOX_ID: f"https://{CLIENT_ID}.chromiumapp.org/"},
+            FIREFOX_ID,
+            f"https://{CLIENT_ID}.chromiumapp.org/",
+        ),
+        ({CLIENT_ID: FIREFOX_REDIRECT}, CLIENT_ID, FIREFOX_REDIRECT),
+    ],
+)
+def test_firefox_authorization_rejects_unregistered_or_mismatched_redirects(
+    monkeypatch: pytest.MonkeyPatch,
+    allow_list: dict[str, str],
+    client_id: str,
+    redirect_uri: str,
+) -> None:
+    monkeypatch.setattr(settings, "EXTENSION_CLIENTS", allow_list)
+
+    with pytest.raises(HTTPException) as rejected:
+        extension_auth.deny_authorization(
+            ExtensionDenyRequest(client_id=client_id, redirect_uri=redirect_uri, state=STATE)
+        )
+    assert rejected.value.status_code == 400
+
+
+def test_firefox_client_with_a_non_https_or_decorated_redirect_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for redirect in (
+        FIREFOX_REDIRECT.replace("https", "http"),
+        f"{FIREFOX_REDIRECT}?x=1",
+        f"{FIREFOX_REDIRECT}path",
+        FIREFOX_REDIRECT.replace("https://", "https://user:pw@"),
+    ):
+        _register_firefox(monkeypatch, redirect)
+        with pytest.raises(HTTPException) as rejected:
+            extension_auth.deny_authorization(
+                ExtensionDenyRequest(client_id=FIREFOX_ID, redirect_uri=redirect, state=STATE)
+            )
+        assert rejected.value.status_code == 400
+
+
+def test_a_client_id_of_neither_browser_shape_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    redirect = "https://abc.extensions.allizom.org/"
+    monkeypatch.setattr(settings, "EXTENSION_CLIENTS", {"not a valid id!": redirect})
+
+    with pytest.raises(HTTPException) as rejected:
+        extension_auth.deny_authorization(
+            ExtensionDenyRequest(client_id="not a valid id!", redirect_uri=redirect, state=STATE)
+        )
+    assert rejected.value.status_code == 400
+
+
 def test_denial_callback_preserves_state_on_registered_callback() -> None:
     callback = extension_auth.deny_authorization(
         ExtensionDenyRequest(client_id=CLIENT_ID, redirect_uri=REDIRECT_URI, state=STATE)

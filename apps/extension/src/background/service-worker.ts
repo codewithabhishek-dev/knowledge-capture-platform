@@ -7,23 +7,13 @@ import {
 import { ExtensionApiError } from "./api";
 import { createCapture, loadOrganization, replaceCaptureTags } from "./capture-api";
 import { parseNewCapture, parseTagSet } from "./messages";
+import { restrictStorageToTrustedContexts } from "./storage-access";
 import { SAVE_MENU_ID, notifyFailure, openCaptureWindow, registerContextMenu } from "./context-capture";
 
 // Tokens live in storage that content scripts could otherwise read. If Chrome refuses to
 // restrict it, fail closed: every action reports an error and no token is ever used.
 const storageAccessReady = restrictStorageToTrustedContexts();
 storageAccessReady.catch(() => undefined); // each action awaits it and reports the failure
-
-async function restrictStorageToTrustedContexts(): Promise<void> {
-  try {
-    await Promise.all([
-      chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" }),
-      chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" }),
-    ]);
-  } catch (error) {
-    throw new Error("The extension could not secure its storage, so it was disabled.", { cause: error });
-  }
-}
 
 // Listeners must be registered synchronously at the top level so Chrome can wake the worker for them.
 chrome.runtime.onInstalled.addListener(() => void registerContextMenu());

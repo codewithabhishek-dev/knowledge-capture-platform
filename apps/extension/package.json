@@ -7,7 +7,9 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "build:dev": "vite build --mode development"
+    "build:dev": "vite build --mode development",
+    "build:firefox": "vite build --config vite.firefox.config.ts",
+    "build:firefox:dev": "vite build --config vite.firefox.config.ts --mode development"
   },
   "dependencies": {
     "@knowledge-capture/shared": "workspace:*",

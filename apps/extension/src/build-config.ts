@@ -63,3 +63,59 @@ export function withApiHostPermission(manifest: Manifest, apiUrl: string): Manif
 export function withWebAppConnectable(manifest: Manifest, webAppUrl: string): Manifest {
   return { ...manifest, externally_connectable: { matches: [`${new URL(webAppUrl).origin}/*`] } };
 }
+
+export type BrowserTarget = "chrome" | "firefox";
+
+type BackgroundManifest = { background?: { service_worker?: string; scripts?: string[]; type?: string } } & Record<string, unknown>;
+
+/**
+ * Chrome runs the background as a service worker; Firefox rejects `background.service_worker`
+ * and needs `background.scripts` (an event page). Both load the same bundled file.
+ */
+export function withBackgroundFor(manifest: BackgroundManifest, browser: BrowserTarget): BackgroundManifest {
+  const { service_worker: entry, type } = manifest.background ?? {};
+  if (!entry) throw new Error("The manifest template has no background.service_worker entry.");
+  if (browser === "chrome") return manifest;
+  return { ...manifest, background: { scripts: [entry], ...(type ? { type } : {}) } };
+}
+
+// A development-only stand-in so a temporary Firefox install works without a registered add-on.
+// It is not a real identity: a production Firefox build refuses it (set VITE_FIREFOX_ADDON_ID).
+export const DEVELOPMENT_FIREFOX_ADDON_ID = "knowledge-capture-dev@example.invalid";
+
+// Mirrors the backend's Firefox client id shape (core/extension_clients.py): "name@domain" or "{uuid}".
+const FIREFOX_ADDON_ID =
+  /^(?:[A-Za-z0-9._+-]{1,40}@[A-Za-z0-9.-]{1,23}|\{[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\})$/;
+
+export function resolveFirefoxAddonId(mode: string, env: Record<string, string | undefined>): string {
+  const isProduction = mode === "production";
+  const id = env.VITE_FIREFOX_ADDON_ID || (isProduction ? "" : DEVELOPMENT_FIREFOX_ADDON_ID);
+  if (!id) {
+    throw new Error("VITE_FIREFOX_ADDON_ID must be set for a production Firefox build (see apps/extension/README.md).");
+  }
+  if (!FIREFOX_ADDON_ID.test(id)) {
+    throw new Error(`VITE_FIREFOX_ADDON_ID is not a valid Firefox add-on id: ${id}`);
+  }
+  if (isProduction && id === DEVELOPMENT_FIREFOX_ADDON_ID) {
+    throw new Error("The development placeholder add-on id cannot be used in a production Firefox build.");
+  }
+  return id;
+}
+
+/**
+ * Firefox-only manifest settings. Firefox needs an explicit add-on id (it also derives the sign-in
+ * redirect URL from it), has no `externally_connectable` (the website cannot message the extension,
+ * so connecting happens from the popup), and the build refuses content scripts: without
+ * `setAccessLevel`, the storage hardening relies on there being no script in web pages.
+ */
+export function withFirefoxSettings(manifest: Manifest, addonId: string): Manifest {
+  if (Array.isArray(manifest.content_scripts) && manifest.content_scripts.length > 0) {
+    throw new Error("The Firefox build refuses content scripts: its storage isolation relies on having none.");
+  }
+  const { externally_connectable: _unsupported, ...rest } = manifest;
+  return {
+    ...rest,
+    // 115 is where storage.session exists, and the module background needs 112.
+    browser_specific_settings: { gecko: { id: addonId, strict_min_version: "115.0" } },
+  };
+}

@@ -75,6 +75,20 @@ export function extensionAuthorizationPath(search: URLSearchParams): string {
   return `/auth/extension?${params.toString()}`;
 }
 
+// Mirrors backend/core/extension_clients.py; the backend stays authoritative. Chrome-family ids are
+// 32 letters a-p. Firefox add-on ids are "name@domain" or "{uuid}", and Firefox derives the redirect
+// host from a hash of the id (one label under extensions.allizom.org).
+const CHROME_EXTENSION_ID = /^[a-p]{32}$/;
+const FIREFOX_ADDON_ID =
+  /^(?:[A-Za-z0-9._+-]{1,40}@[A-Za-z0-9.-]{1,23}|\{[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\})$/;
+const FIREFOX_REDIRECT_HOST = /^[a-z0-9]{1,63}\.extensions\.allizom\.org$/;
+
+function isExpectedExtensionHost(clientId: string, hostname: string): boolean {
+  if (CHROME_EXTENSION_ID.test(clientId)) return hostname === `${clientId}.chromiumapp.org`;
+  if (FIREFOX_ADDON_ID.test(clientId)) return FIREFOX_REDIRECT_HOST.test(hostname);
+  return false;
+}
+
 export function validateExtensionAuthorization(search: URLSearchParams): string | null {
   const clientId = search.get("client_id");
   const redirectUri = search.get("redirect_uri");
@@ -85,7 +99,7 @@ export function validateExtensionAuthorization(search: URLSearchParams): string 
 
   if (
     !clientId ||
-    !/^[a-p]{32}$/.test(clientId) ||
+    !(CHROME_EXTENSION_ID.test(clientId) || FIREFOX_ADDON_ID.test(clientId)) ||
     !redirectUri ||
     responseType !== "code" ||
     !challenge ||
@@ -101,7 +115,7 @@ export function validateExtensionAuthorization(search: URLSearchParams): string 
     const callback = new URL(redirectUri);
     if (
       callback.protocol !== "https:" ||
-      callback.hostname !== `${clientId}.chromiumapp.org` ||
+      !isExpectedExtensionHost(clientId, callback.hostname) ||
       callback.pathname !== "/" ||
       callback.search ||
       callback.hash
