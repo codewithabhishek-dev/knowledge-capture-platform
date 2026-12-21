@@ -168,6 +168,26 @@ async def test_search_matches_title_and_content_case_insensitively_with_stemming
     assert await _search(client, "q=nonexistentterm") == []
 
 
+async def test_search_matches_web_capture_source_title_and_domain(
+    client: AsyncClient, sign_in: SignIn, alice: UUID
+) -> None:
+    sign_in(alice)
+    ws = await _workspace(client, "Inbox")
+    await _capture(
+        client,
+        ws,
+        "Highlighted passage",
+        "unrelated words",
+        capture_type="selection",
+        source_url="https://docs.example.org/guide",
+        source_title="Kubernetes handbook",
+    )
+    await _capture(client, ws, "Plain note", "nothing")
+
+    assert await _search(client, "q=kubernetes") == ["Highlighted passage"]
+    assert await _search(client, "q=docs.example.org") == ["Highlighted passage"]
+
+
 @pytest.mark.parametrize("q", ["", "   ", "%20%20%20"])
 async def test_blank_search_means_no_search(
     client: AsyncClient, sign_in: SignIn, alice: UUID, q: str
