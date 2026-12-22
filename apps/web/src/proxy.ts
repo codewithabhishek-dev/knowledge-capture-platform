@@ -1,14 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getAuthRouteRedirect } from "@/lib/auth-navigation";
+import { getAuthRouteRedirect, isProtectedPath } from "@/lib/auth-navigation";
 import { updateSupabaseProxySession } from "@/lib/supabase/proxy-session";
 
 const SESSION_CACHE_HEADERS = ["cache-control", "expires", "pragma"];
 
-function copySessionResponse(source: NextResponse, destination: NextResponse): void {
-  for (const cookie of source.cookies.getAll()) {
-    destination.cookies.set(cookie);
-  }
-
+function copySessionHeaders(source: NextResponse, destination: NextResponse): void {
   for (const header of SESSION_CACHE_HEADERS) {
     const value = source.headers.get(header);
     if (value) destination.headers.set(header, value);
@@ -26,15 +22,17 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return NextResponse.next({ headers: { "Cache-Control": "private, no-store, max-age=0" } });
   }
 
-  const destination = getAuthRouteRedirect(
-    request.nextUrl.pathname,
-    request.nextUrl.searchParams,
-    session.authenticated,
-  );
+  const { pathname } = request.nextUrl;
+  // An expired but properly signed session is restored by the browser client (the only refresher),
+  // so a protected page may load. Guest pages still treat it as signed out: if the session was
+  // revoked, sending the user from /auth/login to /app would loop back to login.
+  const authenticated =
+    session.status === "valid" || (session.status === "expired" && isProtectedPath(pathname));
+  const destination = getAuthRouteRedirect(pathname, request.nextUrl.searchParams, authenticated);
   if (!destination) return session.response;
 
   const redirectResponse = NextResponse.redirect(new URL(destination, request.url));
-  copySessionResponse(session.response, redirectResponse);
+  copySessionHeaders(session.response, redirectResponse);
   return redirectResponse;
 }
 

@@ -1,5 +1,6 @@
 import hashlib
 import logging
+import re
 import threading
 import time
 from dataclasses import dataclass
@@ -8,12 +9,14 @@ from typing import Annotated
 from uuid import UUID
 
 import httpx
+import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from supabase import Client, ClientOptions, create_client
 from supabase_auth.errors import AuthApiError, AuthError, AuthRetryableError
 
 from knowledge_capture.core.config import settings
+from knowledge_capture.core.extension_tokens import is_extension_token
 
 logger = logging.getLogger(__name__)
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -32,6 +35,13 @@ _verify_locks: dict[str, threading.Lock] = {}
 # Upper bound for one Supabase Auth call, so a stalled upstream becomes a 503 (which the web
 # application shows with a Retry action) instead of a request that never answers.
 SUPABASE_AUTH_TIMEOUT_SECONDS = 10
+# Statuses Supabase uses to say "this token is not acceptable": malformed or expired JWT (400/403
+# `bad_jwt`), the session or user no longer exists (403 `session_not_found`, 404 `user_not_found`).
+# Only these mean the user must sign in again. Anything else (429 rate limit, 408, 5xx, ...) says
+# nothing about the token, so it must not be reported as an expired session.
+TOKEN_REJECTED_STATUSES = frozenset({400, 401, 403, 404, 422})
+# Three non-empty base64url segments. Anything else cannot be a JWT, so Supabase is not asked.
+_JWT_SHAPE = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 
 
 @dataclass(frozen=True)
@@ -111,6 +121,15 @@ def get_current_user(
             detail="Supabase Auth is not configured",
         )
 
+    # Tokens Supabase cannot have issued are refused here: asking it would only add a failing call
+    # (a `bad_jwt` in its logs) that looks like a sign-in problem.
+    if not _JWT_SHAPE.fullmatch(credentials.credentials):
+        logger.info("Token refused without asking Supabase Auth (reason=malformed)")
+        raise _unauthorized()
+    if is_extension_token(credentials.credentials):
+        logger.info("Token refused without asking Supabase Auth (reason=extension_token)")
+        raise _unauthorized()
+
     cache_key = _cache_key(credentials.credentials)
     if (cached := _cached_user(cache_key)) is not None:
         return cached
@@ -131,13 +150,22 @@ def _verify_with_supabase(token: str, cache_key: str, supabase_client: Client) -
     try:
         response = supabase_client.auth.get_user(token)
     except AuthApiError as exc:
-        if exc.status is not None and exc.status >= status.HTTP_500_INTERNAL_SERVER_ERROR:
-            logger.warning("Supabase Auth returned a server error (status=%s)", exc.status)
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Supabase Auth is unavailable",
-            ) from exc
-        raise _unauthorized() from exc
+        # Only a reason, status and code are logged: never the token or Supabase's message.
+        if exc.status in TOKEN_REJECTED_STATUSES:
+            logger.info(
+                "Supabase Auth rejected a token (reason=%s, status=%s, code=%s)",
+                _rejection_reason(token, exc),
+                exc.status,
+                exc.code,
+            )
+            raise _unauthorized() from exc
+        logger.warning(
+            "Supabase Auth could not check a token (status=%s, code=%s)", exc.status, exc.code
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supabase Auth is unavailable",
+        ) from exc
     except AuthRetryableError as exc:
         logger.warning("Supabase Auth request failed transiently (status=%s)", exc.status)
         raise HTTPException(
@@ -159,6 +187,22 @@ def _verify_with_supabase(token: str, cache_key: str, supabase_client: Client) -
     user = AuthenticatedUser(id=response.user.id, email=response.user.email)
     _remember_user(cache_key, user)
     return user
+
+
+def _rejection_reason(token: str, exc: AuthApiError) -> str:
+    """Why Supabase refused a token, for the log. `bad_jwt` covers both expired and malformed
+    tokens, so the expiry is read from the token itself (unverified: it is only used for the label).
+    """
+    if exc.code in ("session_not_found", "user_not_found"):
+        return str(exc.code)  # the account or its session is gone although the token looks fine
+    try:
+        claims = jwt.decode(token, options={"verify_signature": False})
+    except jwt.PyJWTError:
+        return "malformed"
+    expires_at = claims.get("exp")
+    if isinstance(expires_at, int | float) and expires_at <= time.time():
+        return "expired"
+    return str(exc.code or "rejected")
 
 
 def _unauthorized() -> HTTPException:

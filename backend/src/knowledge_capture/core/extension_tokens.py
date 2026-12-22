@@ -59,6 +59,22 @@ def create_access_token(
     return _encode(payload), int(ACCESS_TOKEN_LIFETIME.total_seconds())
 
 
+def is_extension_token(token: str) -> bool:
+    """True if the token says it was issued for the extension (its audience), without trusting it.
+
+    The signature is deliberately not checked: this only decides where a bad token is sent. A token
+    that claims our audience is never valid at Supabase, so asking Supabase about it can only fail.
+    """
+    try:
+        claims = jwt.decode(token, options={"verify_signature": False})
+    except jwt.PyJWTError:
+        return False
+    audience = claims.get("aud")
+    return audience == EXTENSION_TOKEN_AUDIENCE or (
+        isinstance(audience, list) and EXTENSION_TOKEN_AUDIENCE in audience
+    )
+
+
 def decode_access_token(token: str) -> ExtensionAccessClaims:
     payload = jwt.decode(
         token,

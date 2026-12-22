@@ -16,6 +16,10 @@ export function isGuestOnlyPath(pathname: string): boolean {
   return GUEST_ONLY_PATHS.has(pathname);
 }
 
+export function isProtectedPath(pathname: string): boolean {
+  return pathname === "/app" || pathname.startsWith("/app/") || pathname === "/auth/extension";
+}
+
 export function safeInternalPath(
   value: string | null | undefined,
   fallback = "/app",
@@ -41,12 +45,8 @@ export function getAuthRouteRedirect(
   isAuthenticated: boolean,
 ): string | null {
   const guestOnlyPath = isGuestOnlyPath(pathname);
-  const isProtectedPath =
-    pathname === "/app" ||
-    pathname.startsWith("/app/") ||
-    pathname === "/auth/extension";
 
-  if (!isAuthenticated && isProtectedPath) {
+  if (!isAuthenticated && isProtectedPath(pathname)) {
     const search = searchParams.toString();
     const next = `${pathname}${search ? `?${search}` : ""}`;
     return `/auth/login?next=${encodeURIComponent(next)}`;
