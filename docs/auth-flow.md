@@ -18,6 +18,36 @@ extension connects to the same account.
 The website and extension have separate sessions. Signing out of the website
 does not sign the extension out.
 
+## Website session refresh
+
+Supabase rotates the refresh token on every refresh, and presenting an already-used one (after a
+10 s grace period) revokes the whole session. The access token then still looks valid in the
+browser, but the backend gets `403 session_not_found` from Supabase and answers 401. To keep a
+single refresher:
+
+- **The browser client is the only place that refreshes.** `createBrowserClient` renews the token
+  about 90 s before expiry and coordinates between tabs. `apiRequest` refreshes once after a 401,
+  first checking whether another caller already obtained a newer token, and parallel 401s share one
+  refresh.
+- **`proxy.ts` never refreshes and never writes cookies.** `lib/supabase/proxy-session.ts` reads the
+  `sb-<project>-auth-token` cookie and verifies the access token's signature with the project's
+  public keys (`getClaims(jwt, { allowExpired: true })`). Status `valid` is the normal case.
+  `expired` (properly signed, refresh token present) lets a protected page load so the browser can
+  restore the session; guest pages (`/`, `/auth/login`, `/auth/register`) treat it as signed out,
+  so a revoked session cannot redirect back and forth. A forged token fails the signature check.
+- Projects that still sign with a shared secret (HS256) make `getClaims` ask Supabase's `/user`
+  instead, which refuses an expired token; the proxy then treats it as signed out.
+- **Backend logs** (`knowledge_capture.core.security`): every Supabase rejection logs
+  `reason` (`expired`, `session_not_found`, `user_not_found`, `malformed`, or Supabase's code),
+  `status` and `code`, never the token. Tokens that are not JWT-shaped, or that carry the extension
+  audience, are refused locally with `reason=malformed` / `reason=extension_token` and are not sent to
+  Supabase.
+
+To diagnose a "session expired" report, look for `reason=session_not_found` (session ended at
+Supabase: refresh-token reuse, session limits, sign-out elsewhere) versus `reason=expired` (a
+browser that did not refresh) in the backend logs, and `refresh_token_already_used` in Supabase's
+Auth logs.
+
 ## Password recovery (emailed one-time code)
 
 Three pages, using Supabase Auth directly except for one backend lookup in step 1:

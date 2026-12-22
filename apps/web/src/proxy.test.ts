@@ -18,7 +18,7 @@ beforeEach(() => {
   vi.mocked(updateSupabaseProxySession).mockReset();
   vi.mocked(updateSupabaseProxySession).mockResolvedValue({
     response: NextResponse.next(),
-    authenticated: false,
+    status: "none",
   });
 });
 
@@ -36,7 +36,7 @@ describe("authentication proxy", () => {
   it("redirects authenticated landing requests to the dashboard", async () => {
     vi.mocked(updateSupabaseProxySession).mockResolvedValue({
       response: NextResponse.next(),
-      authenticated: true,
+      status: "valid",
     });
 
     const response = await proxy(new NextRequest("http://localhost:3000/"));
@@ -44,23 +44,38 @@ describe("authentication proxy", () => {
     expect(new URL(response.headers.get("location") ?? "").pathname).toBe("/app");
   });
 
-  it("preserves refreshed Supabase cookies when redirecting", async () => {
-    const sessionResponse = NextResponse.next();
-    sessionResponse.headers.set("cache-control", "private, no-store, max-age=0");
-    sessionResponse.cookies.set("sb-project-auth-token", "refreshed-session", {
-      httpOnly: true,
-      path: "/",
-    });
+  it("lets a protected page load for an expired session so the browser can restore it", async () => {
     vi.mocked(updateSupabaseProxySession).mockResolvedValue({
-      response: sessionResponse,
-      authenticated: true,
+      response: NextResponse.next(),
+      status: "expired",
     });
+
+    for (const path of ["/app", "/app/captures?capture=1", "/auth/extension"]) {
+      const response = await proxy(new NextRequest(`http://localhost:3000${path}`));
+      expect(response.headers.get("location")).toBeNull();
+    }
+  });
+
+  it("treats an expired session as signed out on guest pages, so a revoked session cannot loop", async () => {
+    vi.mocked(updateSupabaseProxySession).mockResolvedValue({
+      response: NextResponse.next(),
+      status: "expired",
+    });
+
+    for (const path of ["/", "/auth/login", "/auth/register"]) {
+      const response = await proxy(new NextRequest(`http://localhost:3000${path}`));
+      expect(response.headers.get("location")).toBeNull();
+    }
+  });
+
+  it("keeps the no-store headers on a redirect and sets no cookies", async () => {
+    const sessionResponse = NextResponse.next({ headers: { "cache-control": "private, no-store, max-age=0" } });
+    vi.mocked(updateSupabaseProxySession).mockResolvedValue({ response: sessionResponse, status: "valid" });
 
     const response = await proxy(new NextRequest("http://localhost:3000/"));
 
-    expect(response.cookies.get("sb-project-auth-token")?.value).toBe("refreshed-session");
-    expect(response.cookies.get("sb-project-auth-token")?.httpOnly).toBe(true);
     expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.headers.get("set-cookie")).toBeNull();
   });
 
   it("lets the page load when Supabase cannot verify a session in time", async () => {

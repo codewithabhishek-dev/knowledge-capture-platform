@@ -464,7 +464,7 @@ search params). Master-detail layout: list left, reading pane right; below
 **Website auth.** Supabase Auth handles sign-in in the browser.
 `core/security.get_current_user` validates the bearer token by calling
 Supabase `auth.get_user` with the **publishable key** (not the service role).
-An invalid token returns 401; an unavailable Supabase returns 503. A verified token is
+Only Supabase answers that reject the token (400/401/403/404/422) return 401; every other failure (429, timeouts, 5xx) returns 503, and the status and code are logged (never the token). The web `apiRequest` refreshes the session once (shared by parallel requests) and retries after a 401. **Only the browser client refreshes the website session:** Supabase rotates the refresh token on every refresh, so a second refresher or a lost cookie revokes the session. `proxy.ts` therefore only reads the session cookie and verifies the access token's signature locally (`getClaims(jwt, { allowExpired: true })`). It never refreshes or writes cookies; an expired but properly signed session may load protected pages, and the browser restores it. Tokens that are not JWT-shaped or carry the extension audience are refused by the backend without asking Supabase. A verified token is
 cached in memory for 30 s (`AUTH_CACHE_TTL_SECONDS`), so a signed-out token can still be
 accepted for up to 30 s; failures are never cached.
 

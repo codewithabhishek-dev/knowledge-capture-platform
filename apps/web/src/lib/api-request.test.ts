@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSession = vi.fn();
+const refreshSession = vi.fn();
 vi.mock("@/lib/supabase/client", () => ({
-  createSupabaseBrowserClient: () => ({ auth: { getSession } }),
+  createSupabaseBrowserClient: () => ({ auth: { getSession, refreshSession } }),
 }));
 
 import { ApiError, apiRequest } from "./api-request";
@@ -11,6 +12,7 @@ describe("apiRequest", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     getSession.mockResolvedValue({ data: { session: { access_token: "tok" } } });
+    refreshSession.mockResolvedValue({ data: { session: null }, error: { message: "no session" } });
   });
 
   it("sends the bearer token and returns parsed JSON", async () => {
@@ -76,5 +78,92 @@ describe("apiRequest", () => {
     await expect(apiRequest("/captures")).rejects.toMatchObject({ status: 401, message: expect.stringContaining("expired") });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
     await expect(apiRequest("/captures/1", { method: "DELETE" })).resolves.toBeUndefined();
+  });
+
+  describe("on a 401", () => {
+    const unauthorized = () => new Response(JSON.stringify({ detail: "Missing or invalid access token" }), { status: 401 });
+
+    it("refreshes the session once and retries with the new token", async () => {
+      refreshSession.mockResolvedValue({ data: { session: { access_token: "fresh" } }, error: null });
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(unauthorized())
+        .mockResolvedValueOnce(new Response(JSON.stringify([{ id: "1" }])));
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(apiRequest("/tags")).resolves.toEqual([{ id: "1" }]);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer tok");
+      expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe("Bearer fresh");
+      expect(refreshSession).toHaveBeenCalledTimes(1);
+    });
+
+    it("resends the same body on the retry", async () => {
+      refreshSession.mockResolvedValue({ data: { session: { access_token: "fresh" } }, error: null });
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(unauthorized())
+        .mockResolvedValueOnce(new Response(JSON.stringify({ id: "9" }), { status: 201 }));
+      vi.stubGlobal("fetch", fetchMock);
+      await apiRequest("/tags", { method: "POST", body: { name: "x" } });
+      expect(fetchMock.mock.calls[1][1].body).toBe(JSON.stringify({ name: "x" }));
+    });
+
+    it("shows the expired-session error when the retry is refused too", async () => {
+      refreshSession.mockResolvedValue({ data: { session: { access_token: "fresh" } }, error: null });
+      const fetchMock = vi.fn().mockImplementation(async () => unauthorized());
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(apiRequest("/tags")).rejects.toMatchObject({ status: 401, message: expect.stringContaining("expired") });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ["the refresh fails", () => refreshSession.mockResolvedValue({ data: { session: null }, error: { message: "x" } })],
+      ["the refresh throws", () => refreshSession.mockRejectedValue(new Error("offline"))],
+      ["the refresh returns the same token", () => refreshSession.mockResolvedValue({ data: { session: { access_token: "tok" } }, error: null })],
+    ])("does not retry when %s", async (_name, arrange) => {
+      arrange();
+      const fetchMock = vi.fn().mockImplementation(async () => unauthorized());
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(apiRequest("/tags")).rejects.toMatchObject({ status: 401 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("uses a token another caller already refreshed, without rotating again", async () => {
+      // The session already holds a newer token than the one the backend refused.
+      getSession
+        .mockResolvedValueOnce({ data: { session: { access_token: "tok" } } })
+        .mockResolvedValueOnce({ data: { session: { access_token: "newer" } } });
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(unauthorized())
+        .mockResolvedValueOnce(new Response(JSON.stringify([])));
+      vi.stubGlobal("fetch", fetchMock);
+
+      await apiRequest("/tags");
+      expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe("Bearer newer");
+      expect(refreshSession).not.toHaveBeenCalled();
+    });
+
+    it("shares one refresh between parallel requests that are all refused", async () => {
+      let release: (value: unknown) => void = () => {};
+      refreshSession.mockReturnValue(new Promise((resolve) => (release = resolve)));
+      const fetchMock = vi.fn().mockImplementation(async (_url: string, init: { headers: { Authorization: string } }) =>
+        init.headers.Authorization === "Bearer fresh" ? new Response(JSON.stringify([])) : unauthorized(),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const calls = Promise.all([apiRequest("/tags"), apiRequest("/workspaces"), apiRequest("/captures")]);
+      await vi.waitFor(() => expect(refreshSession).toHaveBeenCalledTimes(1));
+      release({ data: { session: { access_token: "fresh" } }, error: null });
+      await expect(calls).resolves.toHaveLength(3);
+      expect(refreshSession).toHaveBeenCalledTimes(1);
+    });
+
+    it("never refreshes for other errors", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 403 })));
+      await expect(apiRequest("/tags")).rejects.toMatchObject({ status: 403 });
+      expect(refreshSession).not.toHaveBeenCalled();
+    });
   });
 });
