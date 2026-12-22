@@ -107,7 +107,8 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
     <CommandDialog
       open={open}
       onOpenChange={handleOpenChange}
-      className="sm:max-w-xl"
+      // Phones: just below the 3.5rem header, so the on-screen keyboard does not cover results.
+      className="top-16 sm:top-1/3 sm:max-w-xl"
       title="Search"
       description="Search your captures, or jump to a page, workspace or tag."
     >
@@ -118,7 +119,8 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
           onValueChange={setInput}
           placeholder="Search captures, or jump to..."
         />
-        <CommandList>
+        {/* svh cap on phones keeps the whole list above the keyboard. */}
+        <CommandList className="max-sm:max-h-[min(18rem,40svh)]">
           {status && (
             <p
               role={status.alert ? "alert" : "status"}
