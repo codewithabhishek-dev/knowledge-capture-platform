@@ -68,7 +68,8 @@ export function CapturesView({ favoritesOnly = false }: { favoritesOnly?: boolea
       : null;
 
   return (
-    <PageContainer className="max-w-7xl">
+    // From lg up the page fills the screen and the list and the reading pane scroll on their own.
+    <PageContainer className="max-w-7xl lg:flex lg:h-full lg:flex-col">
       <PageHeader
         title={favoritesOnly ? "Favorites" : (currentWorkspace?.name ?? "All captures")}
         description={favoritesOnly ? "Captures you marked with a heart." : (currentWorkspace?.description ?? undefined)}
@@ -99,9 +100,9 @@ export function CapturesView({ favoritesOnly = false }: { favoritesOnly?: boolea
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
         {/* On small screens the detail replaces the list instead of sitting beside it. */}
-        <div className={cn(selectedId && "hidden lg:block")}>
+        <div className={cn("scroll-subtle min-h-0 lg:overflow-y-auto lg:pr-1", selectedId && "hidden lg:block")}>
           <CaptureList
             captures={list.data}
             isLoading={list.isLoading}
@@ -123,7 +124,7 @@ export function CapturesView({ favoritesOnly = false }: { favoritesOnly?: boolea
         {selectedId ? (
           <section
             aria-label="Capture detail"
-            className="min-w-0 lg:sticky lg:top-0 lg:max-h-[calc(100svh-8rem)] lg:overflow-y-auto lg:rounded-md lg:border lg:border-border lg:bg-card lg:p-6"
+            className="scroll-subtle min-h-0 min-w-0 lg:overflow-y-auto lg:rounded-md lg:border lg:border-border lg:bg-card lg:p-6"
           >
             <CaptureDetail
               key={selectedId}

@@ -10,6 +10,18 @@ function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID.test(value);
 }
 
+/** Names the first capture field that failed validation, so the error can say what was wrong. */
+function invalidCaptureField(v: Record<string, unknown>): string {
+  if (!isUuid(v.client_capture_id)) return "client_capture_id";
+  if (!isUuid(v.workspace_id)) return "workspace_id";
+  if (v.capture_type !== "selection") return "capture_type";
+  if (v.content_format !== "text" && v.content_format !== "markdown") return "content_format";
+  if (typeof v.title !== "string") return "title";
+  if (typeof v.content !== "string") return "content";
+  if (typeof v.source_url !== "string") return "source_url";
+  return "source_title";
+}
+
 export function parseNewCapture(value: unknown): NewCapture {
   const v = (value ?? {}) as Record<string, unknown>;
   if (
@@ -22,7 +34,8 @@ export function parseNewCapture(value: unknown): NewCapture {
     typeof v.source_url !== "string" ||
     !(v.source_title === null || typeof v.source_title === "string")
   ) {
-    throw new Error("The capture could not be read. Please reopen the popup and try again.");
+    // Only the field name is reported, never its value (the capture is the user's text).
+    throw new Error(`The capture could not be read (${invalidCaptureField(v)}). Please reopen the popup and try again.`);
   }
   return {
     client_capture_id: v.client_capture_id,

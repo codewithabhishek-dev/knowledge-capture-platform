@@ -41,133 +41,133 @@
 }
 
 .tag-label[data-tag-color="0"] { /* sage */
-  --tag-bg: oklch(0.945 0.035 145);
-  --tag-fg: oklch(0.36 0.070 145);
-  --tag-border: oklch(0.83 0.060 145);
+  --tag-bg: oklch(0.925 0.088 145);
+  --tag-fg: oklch(0.33 0.119 145);
+  --tag-border: oklch(0.78 0.138 145);
 }
 .dark .tag-label[data-tag-color="0"] {
-  --tag-bg: oklch(0.31 0.040 145);
-  --tag-fg: oklch(0.89 0.050 145);
-  --tag-border: oklch(0.43 0.060 145);
+  --tag-bg: oklch(0.36 0.100 145);
+  --tag-fg: oklch(0.92 0.085 145);
+  --tag-border: oklch(0.52 0.138 145);
 }
 
 .tag-label[data-tag-color="1"] { /* blue */
-  --tag-bg: oklch(0.945 0.035 250);
-  --tag-fg: oklch(0.36 0.070 250);
-  --tag-border: oklch(0.83 0.060 250);
+  --tag-bg: oklch(0.925 0.088 250);
+  --tag-fg: oklch(0.33 0.119 250);
+  --tag-border: oklch(0.78 0.138 250);
 }
 .dark .tag-label[data-tag-color="1"] {
-  --tag-bg: oklch(0.31 0.040 250);
-  --tag-fg: oklch(0.89 0.050 250);
-  --tag-border: oklch(0.43 0.060 250);
+  --tag-bg: oklch(0.36 0.100 250);
+  --tag-fg: oklch(0.92 0.085 250);
+  --tag-border: oklch(0.52 0.138 250);
 }
 
 .tag-label[data-tag-color="2"] { /* cream */
-  --tag-bg: oklch(0.945 0.032 95);
-  --tag-fg: oklch(0.36 0.063 95);
-  --tag-border: oklch(0.83 0.054 95);
+  --tag-bg: oklch(0.925 0.080 95);
+  --tag-fg: oklch(0.33 0.107 95);
+  --tag-border: oklch(0.78 0.124 95);
 }
 .dark .tag-label[data-tag-color="2"] {
-  --tag-bg: oklch(0.31 0.036 95);
-  --tag-fg: oklch(0.89 0.045 95);
-  --tag-border: oklch(0.43 0.054 95);
+  --tag-bg: oklch(0.36 0.090 95);
+  --tag-fg: oklch(0.92 0.076 95);
+  --tag-border: oklch(0.52 0.124 95);
 }
 
 .tag-label[data-tag-color="3"] { /* rose */
-  --tag-bg: oklch(0.945 0.035 10);
-  --tag-fg: oklch(0.36 0.070 10);
-  --tag-border: oklch(0.83 0.060 10);
+  --tag-bg: oklch(0.925 0.088 10);
+  --tag-fg: oklch(0.33 0.119 10);
+  --tag-border: oklch(0.78 0.138 10);
 }
 .dark .tag-label[data-tag-color="3"] {
-  --tag-bg: oklch(0.31 0.040 10);
-  --tag-fg: oklch(0.89 0.050 10);
-  --tag-border: oklch(0.43 0.060 10);
+  --tag-bg: oklch(0.36 0.100 10);
+  --tag-fg: oklch(0.92 0.085 10);
+  --tag-border: oklch(0.52 0.138 10);
 }
 
 .tag-label[data-tag-color="4"] { /* lavender */
-  --tag-bg: oklch(0.945 0.035 300);
-  --tag-fg: oklch(0.36 0.070 300);
-  --tag-border: oklch(0.83 0.060 300);
+  --tag-bg: oklch(0.925 0.088 300);
+  --tag-fg: oklch(0.33 0.119 300);
+  --tag-border: oklch(0.78 0.138 300);
 }
 .dark .tag-label[data-tag-color="4"] {
-  --tag-bg: oklch(0.31 0.040 300);
-  --tag-fg: oklch(0.89 0.050 300);
-  --tag-border: oklch(0.43 0.060 300);
+  --tag-bg: oklch(0.36 0.100 300);
+  --tag-fg: oklch(0.92 0.085 300);
+  --tag-border: oklch(0.52 0.138 300);
 }
 
 .tag-label[data-tag-color="5"] { /* peach */
-  --tag-bg: oklch(0.945 0.035 50);
-  --tag-fg: oklch(0.36 0.070 50);
-  --tag-border: oklch(0.83 0.060 50);
+  --tag-bg: oklch(0.925 0.088 50);
+  --tag-fg: oklch(0.33 0.119 50);
+  --tag-border: oklch(0.78 0.138 50);
 }
 .dark .tag-label[data-tag-color="5"] {
-  --tag-bg: oklch(0.31 0.040 50);
-  --tag-fg: oklch(0.89 0.050 50);
-  --tag-border: oklch(0.43 0.060 50);
+  --tag-bg: oklch(0.36 0.100 50);
+  --tag-fg: oklch(0.92 0.085 50);
+  --tag-border: oklch(0.52 0.138 50);
 }
 
 .tag-label[data-tag-color="6"] { /* teal */
-  --tag-bg: oklch(0.945 0.035 190);
-  --tag-fg: oklch(0.36 0.070 190);
-  --tag-border: oklch(0.83 0.060 190);
+  --tag-bg: oklch(0.925 0.088 190);
+  --tag-fg: oklch(0.33 0.119 190);
+  --tag-border: oklch(0.78 0.138 190);
 }
 .dark .tag-label[data-tag-color="6"] {
-  --tag-bg: oklch(0.31 0.040 190);
-  --tag-fg: oklch(0.89 0.050 190);
-  --tag-border: oklch(0.43 0.060 190);
+  --tag-bg: oklch(0.36 0.100 190);
+  --tag-fg: oklch(0.92 0.085 190);
+  --tag-border: oklch(0.52 0.138 190);
 }
 
 .tag-label[data-tag-color="7"] { /* butter */
-  --tag-bg: oklch(0.945 0.039 105);
-  --tag-fg: oklch(0.36 0.077 105);
-  --tag-border: oklch(0.83 0.066 105);
+  --tag-bg: oklch(0.925 0.098 105);
+  --tag-fg: oklch(0.33 0.131 105);
+  --tag-border: oklch(0.78 0.152 105);
 }
 .dark .tag-label[data-tag-color="7"] {
-  --tag-bg: oklch(0.31 0.044 105);
-  --tag-fg: oklch(0.89 0.055 105);
-  --tag-border: oklch(0.43 0.066 105);
+  --tag-bg: oklch(0.36 0.110 105);
+  --tag-fg: oklch(0.92 0.093 105);
+  --tag-border: oklch(0.52 0.152 105);
 }
 
 .tag-label[data-tag-color="8"] { /* slate */
-  --tag-bg: oklch(0.945 0.012 235);
-  --tag-fg: oklch(0.36 0.025 235);
-  --tag-border: oklch(0.83 0.021 235);
+  --tag-bg: oklch(0.925 0.018 235);
+  --tag-fg: oklch(0.33 0.035 235);
+  --tag-border: oklch(0.78 0.032 235);
 }
 .dark .tag-label[data-tag-color="8"] {
-  --tag-bg: oklch(0.31 0.014 235);
-  --tag-fg: oklch(0.89 0.017 235);
-  --tag-border: oklch(0.43 0.021 235);
+  --tag-bg: oklch(0.36 0.021 235);
+  --tag-fg: oklch(0.92 0.024 235);
+  --tag-border: oklch(0.52 0.032 235);
 }
 
 .tag-label[data-tag-color="9"] { /* clay */
-  --tag-bg: oklch(0.945 0.028 30);
-  --tag-fg: oklch(0.36 0.056 30);
-  --tag-border: oklch(0.83 0.048 30);
+  --tag-bg: oklch(0.925 0.070 30);
+  --tag-fg: oklch(0.33 0.095 30);
+  --tag-border: oklch(0.78 0.110 30);
 }
 .dark .tag-label[data-tag-color="9"] {
-  --tag-bg: oklch(0.31 0.032 30);
-  --tag-fg: oklch(0.89 0.040 30);
-  --tag-border: oklch(0.43 0.048 30);
+  --tag-bg: oklch(0.36 0.080 30);
+  --tag-fg: oklch(0.92 0.068 30);
+  --tag-border: oklch(0.52 0.110 30);
 }
 
 .tag-label[data-tag-color="10"] { /* olive */
-  --tag-bg: oklch(0.945 0.032 125);
-  --tag-fg: oklch(0.36 0.063 125);
-  --tag-border: oklch(0.83 0.054 125);
+  --tag-bg: oklch(0.925 0.080 125);
+  --tag-fg: oklch(0.33 0.107 125);
+  --tag-border: oklch(0.78 0.124 125);
 }
 .dark .tag-label[data-tag-color="10"] {
-  --tag-bg: oklch(0.31 0.036 125);
-  --tag-fg: oklch(0.89 0.045 125);
-  --tag-border: oklch(0.43 0.054 125);
+  --tag-bg: oklch(0.36 0.090 125);
+  --tag-fg: oklch(0.92 0.076 125);
+  --tag-border: oklch(0.52 0.124 125);
 }
 
 .tag-label[data-tag-color="11"] { /* mauve */
-  --tag-bg: oklch(0.945 0.028 340);
-  --tag-fg: oklch(0.36 0.056 340);
-  --tag-border: oklch(0.83 0.048 340);
+  --tag-bg: oklch(0.925 0.070 340);
+  --tag-fg: oklch(0.33 0.095 340);
+  --tag-border: oklch(0.78 0.110 340);
 }
 .dark .tag-label[data-tag-color="11"] {
-  --tag-bg: oklch(0.31 0.032 340);
-  --tag-fg: oklch(0.89 0.040 340);
-  --tag-border: oklch(0.43 0.048 340);
+  --tag-bg: oklch(0.36 0.080 340);
+  --tag-fg: oklch(0.92 0.068 340);
+  --tag-border: oklch(0.52 0.110 340);
 }

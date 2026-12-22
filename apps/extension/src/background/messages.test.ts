@@ -31,6 +31,12 @@ describe("popup messages", () => {
     expect(() => parseNewCapture({ ...valid, content_format: "html" })).toThrow();
   });
 
+  it("names the invalid field, never its value", () => {
+    expect(() => parseNewCapture({ ...valid, content_format: "html" })).toThrow("(content_format)");
+    expect(() => parseNewCapture({ ...valid, workspace_id: "secret-value" })).toThrow(/\(workspace_id\)/);
+    expect(() => parseNewCapture({ ...valid, workspace_id: "secret-value" })).not.toThrow(/secret-value/);
+  });
+
   it("rejects malformed captures", () => {
     for (const bad of [null, {}, { ...valid, workspace_id: "nope" }, { ...valid, capture_type: "note" }, { ...valid, content: 5 }, { ...valid, source_url: undefined }]) {
       expect(() => parseNewCapture(bad)).toThrow();
