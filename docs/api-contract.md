@@ -151,6 +151,21 @@ repeat returns `200` with the original capture). The popup then sends
 this endpoint to revoke all of that user's active extension sessions and cancel unused extension
 authorization codes before clearing the website session.
 
+## Accounts
+
+### `POST /api/v1/accounts/exists`
+
+Public (no token). Used by the forgot-password page to tell an unregistered email to create an
+account instead of sending a reset code. Reads Supabase's `auth.users`, so the `DATABASE_URL` role
+must be allowed to read it (the default Supabase `postgres` role is).
+
+Request: `{ "email": "ada@example.com" }` (1 to 254 characters, one `@`, no whitespace; extra
+fields are rejected with 422). The lookup is case-insensitive. Response: `{ "exists": true | false }`.
+
+Counts every Supabase account, including Google sign-ups. It reveals which addresses are
+registered, so it is limited to 10 requests per minute per client address (`429` with
+`Retry-After`, per process like the other limits).
+
 ## Workspaces
 
 Website endpoints. Every request needs the current Supabase access token as a
@@ -433,14 +448,14 @@ owners can never be linked, even if a query were wrong.
 
 ## Capture favicons
 
-`captures.source_favicon_url` (nullable `text`, Alembic `c47a9e1d2b60`, CHECK `^https?://`) holds the
+`captures.source_favicon_url` (nullable `text`, Alembic `0001baseline`, CHECK `^https?://`) holds the
 icon URL a client reported. Captures saved earlier, notes, and website-created captures have `null`.
 The website then shows `<source origin>/favicon.ico` (`displayFaviconUrl` in `packages/shared`), and a
 globe icon when that cannot load. Apply the migration before deploying a build that sends the field.
 
 ## Favorite captures
 
-`captures.is_favorite` (`boolean NOT NULL DEFAULT false`, Alembic `f1c9a3e7d204`) is set with
+`captures.is_favorite` (`boolean NOT NULL DEFAULT false`, Alembic `0001baseline`) is set with
 `PATCH /api/v1/captures/{id}` `{"is_favorite": true}` (website tokens only) and read from every capture
 response. `GET /api/v1/captures?is_favorite=true` backs the website's Favorites page. Apply the
 migration before deploying a build that sends or reads the field.
