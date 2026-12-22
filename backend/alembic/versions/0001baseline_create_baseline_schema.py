@@ -293,11 +293,6 @@ def upgrade() -> None:
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("used_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("replaced_by_id", sa.UUID(), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["replaced_by_id", "session_id"],
-            ["extension_refresh_tokens.id", "extension_refresh_tokens.session_id"],
-            name="fk_refresh_replacement_same_session",
-        ),
         sa.ForeignKeyConstraint(["session_id"], ["extension_sessions.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("token_hash", name="uq_ext_refresh_token_hash"),
@@ -311,6 +306,15 @@ def upgrade() -> None:
     )
     op.create_index(
         "uq_refresh_id_session", "extension_refresh_tokens", ["id", "session_id"], unique=True
+    )
+    # Self-referencing, so it can only be created once the unique index it points at exists
+    # (inside create_table PostgreSQL rejects it: "no unique constraint matching given keys").
+    op.create_foreign_key(
+        "fk_refresh_replacement_same_session",
+        "extension_refresh_tokens",
+        "extension_refresh_tokens",
+        ["replaced_by_id", "session_id"],
+        ["id", "session_id"],
     )
     op.create_index(
         "uq_refresh_one_live_per_session",
@@ -367,6 +371,9 @@ def downgrade() -> None:
         "uq_refresh_one_live_per_session",
         table_name="extension_refresh_tokens",
         postgresql_where=sa.text("used_at IS NULL"),
+    )
+    op.drop_constraint(
+        "fk_refresh_replacement_same_session", "extension_refresh_tokens", type_="foreignkey"
     )
     op.drop_index("uq_refresh_id_session", table_name="extension_refresh_tokens")
     op.drop_index("idx_refresh_session", table_name="extension_refresh_tokens")
