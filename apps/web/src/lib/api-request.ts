@@ -19,7 +19,7 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const SESSION_TIMEOUT_MS = 8_000;
 const TIMEOUT_MESSAGE = "The server took too long to respond. Please try again.";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 
 /** Calls the backend with the current Supabase access token. Throws ApiError on any failure. */
 export async function apiRequest<T>(

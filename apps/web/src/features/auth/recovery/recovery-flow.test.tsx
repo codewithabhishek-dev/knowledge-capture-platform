@@ -26,8 +26,15 @@ import { ResetPasswordForm } from "@/features/auth/recovery/reset-password-form"
 import { saveRecoveryRequest, readRecoveryRequest } from "@/features/auth/recovery/recovery-storage";
 import { VerifyOtpForm } from "@/features/auth/recovery/verify-otp-form";
 
+// The account lookup is a plain fetch to the backend, not a Supabase call.
+const lookup = vi.fn();
+const answerLookup = (exists: boolean) =>
+  lookup.mockResolvedValue({ ok: true, status: 200, json: async () => ({ exists }) });
+
 beforeEach(() => {
   window.sessionStorage.clear();
+  vi.stubGlobal("fetch", lookup);
+  answerLookup(true);
   mocks.auth.resetPasswordForEmail.mockResolvedValue({ error: null });
   mocks.auth.verifyOtp.mockResolvedValue({ error: null });
   mocks.auth.updateUser.mockResolvedValue({ error: null });
@@ -40,6 +47,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
   vi.useRealTimers();
 });
@@ -76,8 +84,44 @@ describe("ForgotPasswordForm", () => {
 
     await waitFor(() => expect(mocks.router.push).toHaveBeenCalledWith("/auth/verify-reset-otp"));
     expect(mocks.auth.resetPasswordForEmail).toHaveBeenCalledWith("ada@example.com");
-    expect(mocks.toast.success).toHaveBeenCalledWith(expect.stringMatching(/^If an account exists/));
+    expect(JSON.parse(lookup.mock.calls[0][1].body)).toEqual({ email: "ada@example.com" });
+    expect(mocks.toast.success).toHaveBeenCalledWith("A verification code has been sent to your email.");
     expect(readRecoveryRequest()?.email).toBe("ada@example.com");
+  });
+
+  it("offers registration and sends no code when no account uses the email", async () => {
+    answerLookup(false);
+    render(<ForgotPasswordForm />);
+    submitEmail("new@example.com");
+    const alert = await screen.findByText(/No account uses this email/);
+    expect(alert.textContent).toContain("Create an account");
+    expect(screen.getByRole("link", { name: "Create an account" }).getAttribute("href")).toBe("/auth/register");
+    expect(mocks.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+    expect(mocks.router.push).not.toHaveBeenCalled();
+    expect(readRecoveryRequest()).toBeNull();
+  });
+
+  it("clears the registration notice when the email is edited", async () => {
+    answerLookup(false);
+    render(<ForgotPasswordForm />);
+    submitEmail("new@example.com");
+    await screen.findByText(/No account uses this email/);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "other@example.com" } });
+    expect(screen.queryByText(/No account uses this email/)).toBeNull();
+  });
+
+  it.each([
+    ["the backend answers 503", () => lookup.mockResolvedValue({ ok: false, status: 503, json: async () => ({}) }), /could not check/],
+    ["the backend is rate limiting", () => lookup.mockResolvedValue({ ok: false, status: 429, json: async () => ({}) }), /Too many requests/],
+    ["the answer is malformed", () => lookup.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) }), /could not check/],
+    ["the backend is unreachable", () => lookup.mockRejectedValue(new TypeError("network")), /could not reach/],
+  ])("shows an error and sends no code when %s", async (_name, arrange, message) => {
+    arrange();
+    render(<ForgotPasswordForm />);
+    submitEmail("ada@example.com");
+    expect((await screen.findByRole("alert")).textContent).toMatch(message);
+    expect(mocks.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+    expect(mocks.router.push).not.toHaveBeenCalled();
   });
 
   it("does not re-send for the same email inside the cooldown", async () => {
@@ -86,6 +130,7 @@ describe("ForgotPasswordForm", () => {
     submitEmail("ada@example.com");
     await waitFor(() => expect(mocks.router.push).toHaveBeenCalledWith("/auth/verify-reset-otp"));
     expect(mocks.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+    expect(lookup).not.toHaveBeenCalled();
   });
 
   it("stays on the page and shows an error when Supabase fails", async () => {
