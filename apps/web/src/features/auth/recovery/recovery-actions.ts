@@ -1,3 +1,4 @@
+import { API_URL } from "@/lib/api-request";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { AuthResult } from "@/features/auth/auth-actions";
 
@@ -16,10 +17,45 @@ function isRateLimited(error: SupabaseErrorLike): boolean {
   return error.status === 429 || error.code === "over_request_rate_limit" || error.code === "over_email_send_rate_limit";
 }
 
+export type AccountLookup =
+  | { status: "exists" }
+  | { status: "missing" }
+  | { status: "error"; message: string };
+
+// A stalled lookup must end in a message the user can retry.
+const LOOKUP_TIMEOUT_MS = 15_000;
+
+/**
+ * Asks the backend whether an account uses this email (Supabase's own reset call answers success
+ * for unknown addresses, so it cannot tell us). Public endpoint, so no token is sent. This reveals
+ * which addresses are registered; the backend rate-limits it per address.
+ */
+export async function checkAccountExists(email: string): Promise<AccountLookup> {
+  try {
+    const response = await fetch(`${API_URL}/accounts/exists`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.trim() }),
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    });
+    if (response.status === 429) return { status: "error", message: RATE_LIMITED };
+    if (!response.ok) {
+      return { status: "error", message: "We could not check that email right now. Please try again." };
+    }
+    const body = (await response.json()) as { exists?: unknown };
+    if (typeof body.exists !== "boolean") {
+      return { status: "error", message: "We could not check that email right now. Please try again." };
+    }
+    return { status: body.exists ? "exists" : "missing" };
+  } catch {
+    return { status: "error", message: SERVICE_UNREACHABLE };
+  }
+}
+
 /**
  * Asks Supabase to email a recovery code (the email template must render `{{ .Token }}`).
- * Supabase answers success for unknown addresses too, so the result never reveals whether
- * an account exists.
+ * Call it only for an address that `checkAccountExists` confirmed; on its own Supabase answers
+ * success for unknown addresses too.
  */
 export async function requestRecoveryCode(email: string): Promise<AuthResult> {
   try {

@@ -345,10 +345,10 @@ always off (it used to follow `RELOAD` and slowed every request).
   `TAG_PALETTE_SIZE`.
 - **Tags in the list:** `GET /captures` returns each capture's `tags`; `useCaptures` writes them
   into the `["captures","tags",id]` cache, so cards make no per-capture request.
-- **Favourite tags:** `tags.is_favorite` (migration `e5b8d2f4a6c1`, not applied anywhere yet) is set with
+- **Favourite tags:** `tags.is_favorite` (migration `0001baseline`) is set with
   `PATCH /tags/{id}` `{is_favorite}` (`useSetTagFavorite`). The star button on `/app/tags` toggles it;
   `favouritesFirst` pins favourites first there and in the sidebar Tags list.
-- **Favorite captures:** `captures.is_favorite` (migration `f1c9a3e7d204`, not applied anywhere yet) is set
+- **Favorite captures:** `captures.is_favorite` (migration `0001baseline`) is set
   with `PATCH /captures/{id}` `{is_favorite}` through `useSetCaptureFavorite` (heart button in `CaptureDetail`;
   red when set; optimistic: caches change at once and roll back on error; removing a favorite on
   `/app/favorites` also closes the open detail). `/app/favorites` (sidebar "Favorites") is `<CapturesView favoritesOnly />`: the normal
@@ -444,7 +444,7 @@ search params). Master-detail layout: list left, reading pane right; below
 
 ## 8. Database and authentication
 
-**Tables** (Alembic head `d3a7c5e91b24`; the newest migration, `idx_captures_user_created`, is not applied anywhere yet)
+**Tables** (Alembic head `0001baseline`, a squash of the earlier migrations; a database that ran the old chain must be re-stamped once with `alembic stamp 0001baseline`)
 - `users`: app profile. Primary key = foreign key to `auth.users.id`
   (cascade). Created lazily (`INSERT … ON CONFLICT DO NOTHING`) during
   extension authorization and on a user's first workspace or tag create.
@@ -489,7 +489,7 @@ accepted for up to 30 s; failures are never cached.
 - Every query on user-owned data filters by the authenticated user's id. Never
   trust ids, ownership, or roles sent by a client.
 - Row-level security exists only for `workspaces` (policy
-  `workspaces_owner_access`, migration `b1962f7d4a31`), and `docs/auth-flow.md`
+  `workspaces_owner_access`, migration `0001baseline`), and `docs/auth-flow.md`
   states that migration has not been applied. See open issue S1 in §12.
 - The backend connects with the `DATABASE_URL` role, which usually bypasses
   row-level security. RLS never replaces ownership filters in backend queries.

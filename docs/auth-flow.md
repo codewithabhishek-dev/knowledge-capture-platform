@@ -20,10 +20,13 @@ does not sign the extension out.
 
 ## Password recovery (emailed one-time code)
 
-Three pages, all using Supabase Auth directly (no backend endpoint):
+Three pages, using Supabase Auth directly except for one backend lookup in step 1:
 
-1. `/auth/forgot-password`: `resetPasswordForEmail(email)`. Supabase answers success for unknown
-   addresses, and the page shows the same message either way.
+1. `/auth/forgot-password`: first `POST /api/v1/accounts/exists` (see `docs/api-contract.md`). If no
+   account uses the email, the page says so and links to `/auth/register`; no code is sent. If one
+   does, `resetPasswordForEmail(email)` sends the code. (Supabase itself answers success for unknown
+   addresses, so it cannot tell the page.) **Trade-off:** this reveals which addresses are
+   registered. The endpoint is public and limited to 10 requests per minute per client address.
 2. `/auth/verify-reset-otp`: `verifyOtp({ email, token, type: "recovery" })` creates the recovery
    session. Resend has a 60 s cooldown. Only the email and the send time are kept, in `sessionStorage`.
 3. `/auth/reset-password`: requires a session whose authentication method is `otp` (a bare visit or a
@@ -259,9 +262,9 @@ through, recovery after the window). Not covered by an automated test: real Supa
    **Confirm email**. This project creates an authenticated session immediately
    after registration.
 
-The schema migration is `1c6d3a791a61`. The authorization-code constraint
-migration is `8cf352481eb7`. Workspace RLS is `b1962f7d4a31` and applies to the
-`workspaces` table. `f82db8d8e6b3` makes deleting a user cascade to all of
+The only migration is the squashed baseline `0001baseline`, which creates the whole
+schema. It includes the authorization-code constraints and the workspace RLS policy
+(on the `workspaces` table). It makes deleting a user cascade to all of
 their rows, makes deleting an extension session clear only
 `captures.extension_session_id` (PostgreSQL 15+), and adds CHECK constraints
 for `captures.content_format` and `captures.capture_type`. Review and approve

@@ -1,14 +1,29 @@
+import asyncio
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from knowledge_capture.api.v1.router import api_router
 from knowledge_capture.core.config import settings
+from knowledge_capture.db.session import warm_pool
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+    # In the background so startup (and the health check) does not wait for the database.
+    warm_up = asyncio.create_task(warm_pool()) if settings.DATABASE_URL else None
+    yield
+    if warm_up is not None:
+        warm_up.cancel()
 
 
 def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.PROJECT_NAME,
         version=settings.VERSION,
+        lifespan=lifespan,
         openapi_url=f"{settings.API_V1_STR}/openapi.json",
         docs_url=f"{settings.API_V1_STR}/docs",
         redoc_url=f"{settings.API_V1_STR}/redoc",

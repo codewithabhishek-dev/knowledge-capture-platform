@@ -1,7 +1,16 @@
-"""create knowledge capture schema
+"""baseline schema
 
-Revision ID: 1c6d3a791a61
-Create Date: 2026-11-27 13:58:35.942901
+Squash of the eight earlier migrations (1c6d3a791a61 through f1c9a3e7d204) into one revision that
+creates the complete current schema. The table definitions were generated from the models on an
+empty database; the workspace row-level-security policy is not part of the models, so it is added
+by hand below.
+
+A database that already ran the earlier chain holds one of those old revision ids in
+`alembic_version` and must be re-stamped to this revision once (`alembic stamp 0001baseline`).
+A new database simply runs `alembic upgrade head`.
+
+Revision ID: 0001baseline
+Create Date: 2026-12-22 10:59:33.685086
 
 """
 
@@ -13,7 +22,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "1c6d3a791a61"
+revision: str = "0001baseline"
 down_revision: str | Sequence[str] | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
@@ -61,10 +70,17 @@ def upgrade() -> None:
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.ForeignKeyConstraint(
-            ["user_id"],
-            ["users.id"],
+        sa.CheckConstraint(
+            "code_challenge_method = 'S256' AND code_challenge ~ '^[A-Za-z0-9_-]{43}$'",
+            name="ck_ext_auth_codes_pkce_s256",
         ),
+        sa.CheckConstraint(
+            "code_hash ~ '^[0-9a-f]{64}$'", name="ck_ext_auth_codes_code_hash_sha256_hex"
+        ),
+        sa.CheckConstraint(
+            "expires_at > created_at", name="ck_ext_auth_codes_expires_after_created"
+        ),
+        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("code_hash", name="uq_ext_auth_codes_code_hash"),
     )
@@ -92,10 +108,7 @@ def upgrade() -> None:
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("revoked_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("revoked_reason", sa.String(length=50), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["user_id"],
-            ["users.id"],
-        ),
+        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("idx_ext_sessions_expires", "extension_sessions", ["expires_at"], unique=False)
@@ -112,6 +125,7 @@ def upgrade() -> None:
         sa.Column("id", sa.UUID(), server_default=sa.text("gen_random_uuid()"), nullable=False),
         sa.Column("user_id", sa.UUID(), nullable=False),
         sa.Column("name", sa.String(length=100), nullable=False),
+        sa.Column("is_favorite", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -176,6 +190,8 @@ def upgrade() -> None:
         sa.Column("source_url_normalized", sa.Text(), nullable=True),
         sa.Column("source_domain", sa.String(length=255), nullable=True),
         sa.Column("source_title", sa.Text(), nullable=True),
+        sa.Column("source_favicon_url", sa.Text(), nullable=True),
+        sa.Column("is_favorite", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column(
             "search_vector",
             postgresql.TSVECTOR(),
@@ -204,15 +220,23 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
+        sa.CheckConstraint(
+            "capture_type IN ('page', 'selection', 'note')", name="ck_captures_capture_type"
+        ),
+        sa.CheckConstraint(
+            "content_format IN ('text', 'markdown', 'html')", name="ck_captures_content_format"
+        ),
+        sa.CheckConstraint(
+            "source_favicon_url IS NULL OR source_favicon_url ~* '^https?://'",
+            name="ck_captures_source_favicon_url_http",
+        ),
         sa.ForeignKeyConstraint(
             ["extension_session_id", "user_id"],
             ["extension_sessions.id", "extension_sessions.user_id"],
             name="fk_captures_extension_session_owner",
+            ondelete="SET NULL (extension_session_id)",
         ),
-        sa.ForeignKeyConstraint(
-            ["user_id"],
-            ["users.id"],
-        ),
+        sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(
             ["workspace_id", "user_id"],
             ["workspaces.id", "workspaces.owner_user_id"],
@@ -229,6 +253,13 @@ def upgrade() -> None:
         ["extension_session_id"],
         unique=False,
         postgresql_where="extension_session_id IS NOT NULL",
+    )
+    op.create_index(
+        "idx_captures_user_created",
+        "captures",
+        ["user_id", sa.literal_column("created_at DESC"), sa.literal_column("id DESC")],
+        unique=False,
+        postgresql_where=sa.text("deleted_at IS NULL"),
     )
     op.create_index(
         "idx_captures_user_url",
@@ -262,10 +293,7 @@ def upgrade() -> None:
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("used_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("replaced_by_id", sa.UUID(), nullable=True),
-        sa.ForeignKeyConstraint(
-            ["session_id"],
-            ["extension_sessions.id"],
-        ),
+        sa.ForeignKeyConstraint(["session_id"], ["extension_sessions.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("token_hash", name="uq_ext_refresh_token_hash"),
     )
@@ -279,6 +307,8 @@ def upgrade() -> None:
     op.create_index(
         "uq_refresh_id_session", "extension_refresh_tokens", ["id", "session_id"], unique=True
     )
+    # Self-referencing, so it can only be created once the unique index it points at exists
+    # (inside create_table PostgreSQL rejects it: "no unique constraint matching given keys").
     op.create_foreign_key(
         "fk_refresh_replacement_same_session",
         "extension_refresh_tokens",
@@ -302,9 +332,13 @@ def upgrade() -> None:
             ["capture_id", "user_id"],
             ["captures.id", "captures.user_id"],
             name="fk_capture_tags_capture_owner",
+            ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
-            ["tag_id", "user_id"], ["tags.id", "tags.user_id"], name="fk_capture_tags_tag_owner"
+            ["tag_id", "user_id"],
+            ["tags.id", "tags.user_id"],
+            name="fk_capture_tags_tag_owner",
+            ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("capture_id", "tag_id"),
     )
@@ -313,9 +347,23 @@ def upgrade() -> None:
     )
     # ### end Alembic commands ###
 
+    # Not generated: browser access to workspaces (via Supabase's REST API) is limited to the
+    # owner. The backend role bypasses this; its queries filter by user id themselves.
+    op.execute("ALTER TABLE public.workspaces ENABLE ROW LEVEL SECURITY")
+    op.execute(
+        """
+        CREATE POLICY workspaces_owner_access ON public.workspaces
+        FOR ALL TO authenticated
+        USING (owner_user_id = (SELECT auth.uid()))
+        WITH CHECK (owner_user_id = (SELECT auth.uid()))
+        """
+    )
+
 
 def downgrade() -> None:
     """Downgrade schema."""
+    op.execute("DROP POLICY workspaces_owner_access ON public.workspaces")
+    op.execute("ALTER TABLE public.workspaces DISABLE ROW LEVEL SECURITY")
     # ### commands auto generated by Alembic - please adjust! ###
     op.drop_index("idx_capture_tags_tag_capture", table_name="capture_tags")
     op.drop_table("capture_tags")
@@ -325,9 +373,7 @@ def downgrade() -> None:
         postgresql_where=sa.text("used_at IS NULL"),
     )
     op.drop_constraint(
-        "fk_refresh_replacement_same_session",
-        "extension_refresh_tokens",
-        type_="foreignkey",
+        "fk_refresh_replacement_same_session", "extension_refresh_tokens", type_="foreignkey"
     )
     op.drop_index("uq_refresh_id_session", table_name="extension_refresh_tokens")
     op.drop_index("idx_refresh_session", table_name="extension_refresh_tokens")
@@ -344,6 +390,11 @@ def downgrade() -> None:
         "idx_captures_user_url",
         table_name="captures",
         postgresql_where=sa.text("deleted_at IS NULL AND source_url_normalized IS NOT NULL"),
+    )
+    op.drop_index(
+        "idx_captures_user_created",
+        table_name="captures",
+        postgresql_where=sa.text("deleted_at IS NULL"),
     )
     op.drop_index(
         "idx_captures_session",
