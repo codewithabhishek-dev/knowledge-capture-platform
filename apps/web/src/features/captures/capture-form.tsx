@@ -127,7 +127,7 @@ export function CaptureForm({
             autoFocus
             aria-invalid={errors.title ? true : undefined}
             aria-describedby={errors.title ? "capture-title-error" : undefined}
-            className="h-11 border-transparent bg-transparent px-0 text-lg font-semibold shadow-none focus-visible:ring-0 md:text-xl"
+            className="h-11 border-transparent bg-transparent px-2.5 text-lg font-semibold shadow-none focus-visible:ring-0 md:text-xl"
           />
           <FieldError id="capture-title-error" message={errors.title} />
         </div>
