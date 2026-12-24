@@ -7,10 +7,14 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 
 import { ApiError, apiRequest } from "./api-request";
+import { noteBackendResponse, resetBackendReadiness } from "./backend-readiness";
 
 describe("apiRequest", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    // These tests are about single requests, so the backend is already known to be awake.
+    resetBackendReadiness();
+    noteBackendResponse();
     getSession.mockResolvedValue({ data: { session: { access_token: "tok" } } });
     refreshSession.mockResolvedValue({ data: { session: null }, error: { message: "no session" } });
   });

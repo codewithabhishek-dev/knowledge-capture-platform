@@ -205,6 +205,36 @@ describe("website authentication", () => {
   });
 });
 
+describe("returning with a restored session", () => {
+  it("wakes a sleeping backend before loading dashboard data", async () => {
+    mocks.auth.getSession.mockResolvedValue({
+      data: { session: { access_token: "website-access-token", user: { id: "user-id" } } },
+      error: null,
+    });
+    let awake = false;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (!awake) throw new TypeError("Failed to fetch");
+      return Response.json(url.endsWith("/health") ? { status: "ok" } : []);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const dataRequests = () => fetchMock.mock.calls.filter(([url]) => !url.endsWith("/health"));
+
+    render(
+      <AppLayout>
+        <p>Private workspace</p>
+      </AppLayout>,
+    );
+
+    expect(await screen.findByText(/waking up/i, {}, { timeout: 4_000 })).toBeTruthy();
+    expect(dataRequests()).toHaveLength(0);
+
+    awake = true;
+    await waitFor(() => expect(dataRequests().length).toBeGreaterThan(0), { timeout: 8_000 });
+    await waitFor(() => expect(screen.queryByText(/waking up/i)).toBeNull());
+    expect(mocks.router.replace).not.toHaveBeenCalled();
+  }, 20_000);
+});
+
 describe("extension consent", () => {
   it("rejects malformed authorization requests before calling the backend", async () => {
     mocks.search = "client_id=attacker&redirect_uri=https%3A%2F%2Fattacker.example%2F";
