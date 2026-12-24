@@ -1,4 +1,4 @@
-import { API_URL } from "@/lib/api-request";
+import { API_URL } from "@/lib/api-url";
 
 // The backend host (Render free web service) sleeps when idle and needs up to about a minute to
 // start. A health request is what wakes it. Only this GET is ever retried.
@@ -13,6 +13,9 @@ const FIRST_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 10_000;
 // Far below the host's 15 minute idle limit; spares a second check right after a successful one.
 const READY_TTL_MS = 60_000;
+// For signed-in requests: any answer within this window proves the host is still awake (it sleeps
+// after 15 idle minutes), so an active session sends no health checks at all.
+const IDLE_LIMIT_MS = 10 * 60_000;
 
 export type ReadinessPhase = "checking" | "waking";
 export type UnavailableReason = "timeout" | "offline" | "unavailable";
@@ -42,10 +45,85 @@ interface WakeRun {
 let currentRun: WakeRun | null = null;
 let readyAt: number | null = null;
 
+/** What signed-in screens show about the backend. */
+export type BackendState =
+  | { status: "ok" }
+  | { status: "waking" }
+  | { status: "unavailable"; message: string };
+
+const OK: BackendState = { status: "ok" };
+const WAKING: BackendState = { status: "waking" };
+
+let state: BackendState = OK;
+// Set after a failed wake-up: later requests fail at once, so polling cannot restart it forever.
+let failure: BackendUnavailableError | null = null;
+const stateListeners = new Set<() => void>();
+
+function publish(next: BackendState): void {
+  if (state === next) return;
+  state = next;
+  stateListeners.forEach((listener) => listener());
+}
+
+export const getBackendState = (): BackendState => state;
+
+export function subscribeBackendState(listener: () => void): () => void {
+  stateListeners.add(listener);
+  return () => stateListeners.delete(listener);
+}
+
+/** The backend answered, so it is awake. */
+export function noteBackendResponse(): void {
+  readyAt = Date.now();
+  failure = null;
+  publish(OK);
+}
+
+/** A request got no answer or a gateway error: check again before sending the next one. */
+export function noteBackendFailure(): void {
+  readyAt = null;
+}
+
+export function isBackendRecentlyReady(): boolean {
+  return readyAt !== null && Date.now() - readyAt < IDLE_LIMIT_MS;
+}
+
+/**
+ * waitForBackend for signed-in requests: publishes the state for the UI and, once a wake-up has
+ * failed, rejects at once until retryBackend() is called.
+ */
+export async function requireBackend(): Promise<void> {
+  if (failure) throw failure;
+  if (isBackendRecentlyReady()) return;
+  try {
+    await waitForBackend({
+      onPhase: (phase) => {
+        if (phase === "waking") publish(WAKING);
+      },
+    });
+  } catch (error) {
+    if (error instanceof BackendUnavailableError) {
+      // Offline costs no request to re-check, and must recover by itself when the network returns.
+      if (error.reason !== "offline") failure = error;
+      publish({ status: "unavailable", message: error.message });
+    }
+    throw error;
+  }
+}
+
+/** The user's "Try again" after a failed wake-up. */
+export function retryBackend(): Promise<void> {
+  failure = null;
+  publish(WAKING);
+  return requireBackend();
+}
+
 export function resetBackendReadiness(): void {
   currentRun?.controller.abort();
   currentRun = null;
   readyAt = null;
+  failure = null;
+  publish(OK);
 }
 
 function setPhase(run: WakeRun, phase: ReadinessPhase): void {
@@ -100,7 +178,7 @@ async function wake(run: WakeRun): Promise<void> {
       if (navigator.onLine === false) throw new BackendUnavailableError("offline");
       const result = await checkHealth(signal, Math.min(ATTEMPT_TIMEOUT_MS, deadline - Date.now()));
       if (result === "ready") {
-        readyAt = Date.now();
+        noteBackendResponse();
         return;
       }
       if (result === "unavailable") throw new BackendUnavailableError("unavailable");

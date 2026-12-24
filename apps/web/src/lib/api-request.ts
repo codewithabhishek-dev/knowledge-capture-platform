@@ -1,4 +1,12 @@
 import { apiErrorMessage } from "@knowledge-capture/shared";
+import { API_URL } from "@/lib/api-url";
+import {
+  BackendUnavailableError,
+  isBackendRecentlyReady,
+  noteBackendFailure,
+  noteBackendResponse,
+  requireBackend,
+} from "@/lib/backend-readiness";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { withTimeout } from "@/lib/with-timeout";
 
@@ -19,14 +27,14 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const SESSION_TIMEOUT_MS = 8_000;
 const TIMEOUT_MESSAGE = "The server took too long to respond. Please try again.";
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+export { API_URL };
 
 type RequestInit = { method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; body?: unknown };
 
 /** Sends one request with the given token; network failures and timeouts become ApiError. */
 async function send(path: string, init: RequestInit, token: string): Promise<Response> {
   try {
-    return await fetch(`${API_URL}${path}`, {
+    const response = await fetch(`${API_URL}${path}`, {
       method: init.method ?? "GET",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -35,12 +43,51 @@ async function send(path: string, init: RequestInit, token: string): Promise<Res
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
+    // 502-504 are what the host's gateway answers while the service is down or starting.
+    if (response.status >= 502 && response.status <= 504) noteBackendFailure();
+    else noteBackendResponse();
+    return response;
   } catch (error) {
+    noteBackendFailure();
     if (error instanceof DOMException && error.name === "TimeoutError") {
       throw new ApiError(0, TIMEOUT_MESSAGE);
     }
     throw new ApiError(0, "We could not reach the server. Please try again.");
   }
+}
+
+async function readSession() {
+  try {
+    const { data } = await withTimeout(
+      createSupabaseBrowserClient().auth.getSession(),
+      SESSION_TIMEOUT_MS,
+    );
+    return data.session;
+  } catch {
+    throw new ApiError(0, TIMEOUT_MESSAGE);
+  }
+}
+
+/**
+ * The access token to send, once the backend is awake. Signed-out callers are refused without
+ * waking it. A wake-up can take minutes, so the session is read again afterwards.
+ */
+async function tokenForAwakeBackend(): Promise<string> {
+  let session = await readSession();
+  if (session?.access_token && !isBackendRecentlyReady()) {
+    const userId = session.user?.id;
+    try {
+      await requireBackend();
+    } catch (error) {
+      if (error instanceof BackendUnavailableError) throw new ApiError(0, error.message);
+      throw error;
+    }
+    session = await readSession();
+    // Never send a request queued by one account with another account's token.
+    if (session?.user?.id !== userId) session = null;
+  }
+  if (!session?.access_token) throw new ApiError(401, "You are signed out.");
+  return session.access_token;
 }
 
 /**
@@ -78,17 +125,7 @@ export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
-  let token: string | undefined;
-  try {
-    const { data } = await withTimeout(
-      createSupabaseBrowserClient().auth.getSession(),
-      SESSION_TIMEOUT_MS,
-    );
-    token = data.session?.access_token;
-  } catch {
-    throw new ApiError(0, TIMEOUT_MESSAGE);
-  }
-  if (!token) throw new ApiError(401, "You are signed out.");
+  const token = await tokenForAwakeBackend();
 
   let response = await send(path, init, token);
   if (response.status === 401) {

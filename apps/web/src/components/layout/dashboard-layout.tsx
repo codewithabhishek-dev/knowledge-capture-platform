@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { BackendBanner } from "@/components/layout/backend-banner";
 import { CommandSearch } from "@/components/layout/command-search";
 import { DashboardHeader } from "@/components/layout/dashboard-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -46,6 +47,7 @@ export function DashboardLayout({
         />
         <SidebarInset className="h-svh min-w-0 overflow-hidden bg-transparent">
           <DashboardHeader onOpenSearch={() => setSearchOpen(true)} />
+          <BackendBanner />
           <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-[env(safe-area-inset-bottom)]">
             {signOutError && (
               <p role="alert" className="px-4 pt-4 text-sm text-destructive">

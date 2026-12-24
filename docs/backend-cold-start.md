@@ -27,7 +27,22 @@ as before. Switching between sign in and sign up, or leaving the screen, cancels
 Because of this gate, **nobody can sign in while the backend is down**, even if Supabase is up.
 
 The check is not repeated on `/auth/callback`: Google sign-in starts only after the backend
-answered. Password recovery and visits with an existing session are not gated.
+answered. Password recovery is not gated.
+
+## Signed-in requests
+A restored session skips the authentication screens, so `apiRequest` (every dashboard query and
+mutation) waits for the same check before sending. The dashboard itself renders at once.
+
+- A check is made only on a fresh page load, after 10 minutes without an answer from the backend,
+  or after a network failure or 502/503/504. Any other answer counts as proof it is awake.
+- Held requests are sent once, after the backend answers, with the session read again. A request is
+  dropped if the account changed while it waited.
+- A banner says the server is waking. If the wake-up fails, requests fail at once (no more health
+  checks) until "Try again", which reloads only the failed queries. An offline failure is not held.
+- A failed check never signs the user out.
+- A wake-up that has started runs to its 120 s limit even if the page that asked is left.
+
+The extension consent page calls the backend directly and is not gated.
 
 ## Testing locally
 1. Start the web app and leave the API stopped.
