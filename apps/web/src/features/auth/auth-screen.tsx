@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
 import { toast } from "sonner";
 import { safeInternalPath } from "@/lib/auth-navigation";
 import { handleTabListKeyDown } from "@/lib/tab-navigation";
@@ -21,6 +20,8 @@ import {
   type AuthResult,
 } from "@/features/auth/auth-actions";
 import { AuthForm } from "@/features/auth/auth-form";
+import { BackendStatus } from "@/features/auth/backend-status";
+import { useBackendGate, type GatePhase } from "@/features/auth/use-backend-gate";
 import { GoogleAuthButton } from "@/features/auth/google-auth-button";
 import type { FormValues } from "@/features/auth/validation";
 import { AuthPoster } from "@/features/auth/auth-poster";
@@ -37,30 +38,28 @@ export function AuthScreen() {
   // From lg up the poster is a real column; below it, a decorative background (not focusable or announced).
   const posterIsColumn = useMediaQuery("(min-width: 1024px)");
 
-  const [googleLoading, setGoogleLoading] = useState(false);
+  const gate = useBackendGate();
+  const busy = gate.phase === "checking" || gate.phase === "waking" || gate.phase === "ready";
+  const emailPhase: GatePhase = gate.action === "email" ? gate.phase : "idle";
+  const googlePhase: GatePhase = gate.action === "google" ? gate.phase : "idle";
+  const googleLoading = busy && gate.action === "google";
 
   async function handleGoogle() {
-    if (googleLoading) return;
-    setGoogleLoading(true);
-    const result = await signInWithGoogle(nextPath);
-    // On success the browser is leaving for Google, so the button stays busy until it unloads.
-    if (result.status === "error") {
-      setGoogleLoading(false);
-      toast.error(result.message);
-    }
+    const result = await gate.run("google", () => signInWithGoogle(nextPath));
+    if (result.status === "error") toast.error(result.message);
   }
 
   function switchMode(next: AuthMode) {
     if (next === mode) return;
+    gate.cancel();
     const query = searchParams.has("next") ? `?next=${encodeURIComponent(nextPath)}` : "";
     router.replace(`${AUTH_MODES[next].path}${query}`);
   }
 
   async function handleSubmit(submitMode: AuthMode, values: FormValues): Promise<AuthResult> {
-    const result =
-      submitMode === "signin"
-        ? await signInWithEmail(values)
-        : await signUpWithEmail(values);
+    const result = await gate.run("email", () =>
+      submitMode === "signin" ? signInWithEmail(values) : signUpWithEmail(values),
+    );
     if (result.status === "success") router.replace(nextPath);
     return result;
   }
@@ -129,14 +128,20 @@ export function AuthScreen() {
               </p>
             )}
 
-            <GoogleAuthButton loading={googleLoading} onClick={() => void handleGoogle()} />
+            <GoogleAuthButton
+              loading={googleLoading}
+              disabled={busy}
+              phase={googlePhase}
+              onClick={() => void handleGoogle()}
+            />
             <div className="my-5 flex items-center gap-3" role="separator" aria-label="or">
               <Separator className="flex-1" />
               <span aria-hidden className="text-xs font-medium text-muted-foreground">OR</span>
               <Separator className="flex-1" />
             </div>
 
-            <AuthForm mode={mode} disabled={googleLoading} onSubmit={handleSubmit} />
+            <AuthForm mode={mode} disabled={googleLoading} phase={emailPhase} onSubmit={handleSubmit} />
+            <BackendStatus phase={gate.phase} />
           </div>
 
           <p className="mt-8 text-center text-sm text-muted-foreground">

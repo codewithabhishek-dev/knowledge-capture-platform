@@ -31,6 +31,7 @@ import AccountLayout from "./(auth)/auth/(account)/layout";
 import AppLayout from "./(app)/app/layout";
 import ExtensionAuthorizationPage from "./(auth)/auth/extension/page";
 import { AuthRouteGuard } from "@/features/auth/auth-route-guard";
+import { resetBackendReadiness } from "@/lib/backend-readiness";
 
 const extensionId = "a".repeat(32);
 const extensionState = "S".repeat(43);
@@ -71,7 +72,9 @@ beforeEach(() => {
   mocks.router.push.mockReset();
   Object.values(mocks.auth).forEach((mock) => mock.mockReset());
   installDefaultAuthMocks();
-  vi.stubGlobal("fetch", vi.fn());
+  resetBackendReadiness();
+  // A fresh Response per call: the backend health check reads its body.
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({ status: "ok" }))));
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: false,
     media: query,

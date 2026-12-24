@@ -12,6 +12,8 @@ import {
   type FieldName,
 } from "@/features/auth/auth-config";
 import type { AuthResult } from "@/features/auth/auth-actions";
+import { gateLabel } from "@/features/auth/backend-status";
+import type { GatePhase } from "@/features/auth/use-backend-gate";
 import { PasswordField } from "@/features/auth/password-field";
 import { PasswordStrength } from "@/features/auth/password-strength";
 import { TextField } from "@/features/auth/text-field";
@@ -28,6 +30,8 @@ interface AuthFormProps {
   mode: AuthMode;
   /** Blocks submitting while the parent is still checking for an existing session. */
   disabled?: boolean;
+  /** Progress of this form's submission through the backend check. */
+  phase?: GatePhase;
   onSubmit: (mode: AuthMode, values: FormValues) => Promise<AuthResult>;
 }
 
@@ -35,7 +39,7 @@ type Feedback = { mode: AuthMode; errors: FieldErrors; tone: "error" | "info"; m
 
 const NO_FEEDBACK = (mode: AuthMode): Feedback => ({ mode, errors: {}, tone: "info", message: "" });
 
-export function AuthForm({ mode, disabled = false, onSubmit }: AuthFormProps) {
+export function AuthForm({ mode, disabled = false, phase = "idle", onSubmit }: AuthFormProps) {
   const config = AUTH_MODES[mode];
   const [typedValues, setValues] = useState<FormValues>(EMPTY_VALUES);
   const [emailEdited, setEmailEdited] = useState(false);
@@ -198,7 +202,11 @@ export function AuthForm({ mode, disabled = false, onSubmit }: AuthFormProps) {
 
         <Button type="submit" disabled={busy} aria-busy={submitting} className="h-11 w-full text-sm font-semibold">
           {submitting && <Loader2 aria-hidden className="size-4 animate-spin" />}
-          {submitting ? config.submittingLabel : config.submitLabel}
+          {submitting
+            ? gateLabel(phase, config.submittingLabel)
+            : phase === "timeout"
+              ? "Try again"
+              : config.submitLabel}
         </Button>
       </form>
     </div>
