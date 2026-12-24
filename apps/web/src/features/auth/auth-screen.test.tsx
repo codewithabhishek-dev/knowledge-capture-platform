@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -28,6 +28,17 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 
 import { AuthScreen } from "@/features/auth/auth-screen";
+import { resetBackendReadiness, WAKE_TIMEOUT_MS } from "@/lib/backend-readiness";
+
+const healthy = () => Promise.resolve(Response.json({ status: "ok" }));
+const asleep = () => Promise.reject(new TypeError("Failed to fetch"));
+const health = vi.fn<typeof fetch>();
+
+function fillCredentials(password = "secret") {
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "user@example.com" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: password } });
+  fireEvent.submit(screen.getByLabelText("Password").closest("form")!);
+}
 
 beforeEach(() => {
   // jsdom does not implement scrollTo, which framer-motion calls while measuring.
@@ -36,6 +47,13 @@ beforeEach(() => {
     "matchMedia",
     (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }),
   );
+  resetBackendReadiness();
+  health.mockReset();
+  health.mockImplementation(healthy);
+  vi.stubGlobal("fetch", health);
+  mocks.auth.signUp.mockReset();
+  mocks.auth.signUp.mockResolvedValue({ data: { session: {} }, error: null });
+  mocks.auth.signInWithPassword.mockReset();
   mocks.pathname = "/auth/login";
   mocks.router.replace.mockReset();
   mocks.auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
@@ -48,6 +66,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   window.localStorage.clear();
 });
@@ -154,5 +173,92 @@ describe("AuthScreen", () => {
       await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("Provider is not enabled"));
       expect((button as HTMLButtonElement).disabled).toBe(false);
     });
+  });
+
+  describe("while the backend is asleep", () => {
+    async function renderAsleep(path = "/auth/login") {
+      mocks.pathname = path;
+      health.mockImplementation(asleep);
+      const view = render(<AuthScreen />);
+      await screen.findByLabelText("Email");
+      vi.useFakeTimers();
+      return view;
+    }
+    const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+
+    it("holds sign-in until the backend answers, then signs in once", async () => {
+      await renderAsleep();
+      fillCredentials();
+      await tick(0);
+
+      expect(button("Waking up server...").disabled).toBe(true);
+      expect(button("Continue with Google").disabled).toBe(true);
+      fireEvent.submit(screen.getByLabelText("Password").closest("form")!);
+      expect(mocks.auth.signInWithPassword).not.toHaveBeenCalled();
+
+      health.mockImplementation(healthy);
+      await tick(1_000);
+      expect(mocks.auth.signInWithPassword).toHaveBeenCalledTimes(1);
+      expect(mocks.router.replace).toHaveBeenCalledWith("/app");
+    });
+
+    it("holds registration until the backend answers, then registers once", async () => {
+      await renderAsleep("/auth/register");
+      fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Test User" } });
+      fillCredentials("a-long-Passw0rd!");
+      await tick(0);
+      expect(mocks.auth.signUp).not.toHaveBeenCalled();
+
+      health.mockImplementation(healthy);
+      await tick(1_000);
+      expect(mocks.auth.signUp).toHaveBeenCalledTimes(1);
+    });
+
+    it("holds Google sign-in until the backend answers", async () => {
+      await renderAsleep();
+      fireEvent.click(button("Continue with Google"));
+      await tick(0);
+      expect(button("Waking up server...").disabled).toBe(true);
+      expect(mocks.auth.signInWithOAuth).not.toHaveBeenCalled();
+
+      health.mockImplementation(healthy);
+      await tick(1_000);
+      expect(mocks.auth.signInWithOAuth).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers another try after the timeout without calling Supabase", async () => {
+      await renderAsleep();
+      fillCredentials();
+      await tick(WAKE_TIMEOUT_MS);
+
+      expect(screen.getByRole("alert").textContent).toContain("taking longer than expected");
+      expect(button("Try again").disabled).toBe(false);
+      expect(mocks.auth.signInWithPassword).not.toHaveBeenCalled();
+    });
+
+    it.each(["switching forms", "leaving the screen"])("abandons the sign-in on %s", async (how) => {
+      const view = await renderAsleep();
+      fillCredentials();
+      await tick(0);
+
+      if (how === "switching forms") fireEvent.click(screen.getByRole("tab", { name: "Create account" }));
+      else view.unmount();
+      health.mockImplementation(healthy);
+      await tick(WAKE_TIMEOUT_MS);
+
+      expect(mocks.auth.signInWithPassword).not.toHaveBeenCalled();
+      expect(health).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("does not repeat a sign-in that Supabase rejected", async () => {
+    mocks.auth.signInWithPassword.mockResolvedValue({ error: new Error("Invalid login credentials") });
+    render(<AuthScreen />);
+    await screen.findByLabelText("Email");
+    fillCredentials("wrong");
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(/invalid login credentials/i);
+    expect(mocks.auth.signInWithPassword).toHaveBeenCalledTimes(1);
   });
 });

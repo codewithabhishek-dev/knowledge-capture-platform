@@ -2,11 +2,14 @@
 
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { gateLabel } from "@/features/auth/backend-status";
+import type { GatePhase } from "@/features/auth/use-backend-gate";
 
 interface GoogleAuthButtonProps {
   loading: boolean;
   /** Also true while the email form is submitting, so only one sign-in runs at a time. */
   disabled?: boolean;
+  phase?: GatePhase;
   onClick: () => void;
 }
 
@@ -22,7 +25,7 @@ function GoogleLogo() {
   );
 }
 
-export function GoogleAuthButton({ loading, disabled = false, onClick }: GoogleAuthButtonProps) {
+export function GoogleAuthButton({ loading, disabled = false, phase = "idle", onClick }: GoogleAuthButtonProps) {
   return (
     <Button
       type="button"
@@ -33,7 +36,11 @@ export function GoogleAuthButton({ loading, disabled = false, onClick }: GoogleA
       className="h-11 w-full gap-3 text-sm font-semibold"
     >
       {loading ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <GoogleLogo />}
-      Continue with Google
+      {loading
+        ? gateLabel(phase, "Connecting to Google...")
+        : phase === "timeout"
+          ? "Try again"
+          : "Continue with Google"}
     </Button>
   );
 }

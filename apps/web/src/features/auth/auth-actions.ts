@@ -3,7 +3,9 @@ import type { FormValues } from "@/features/auth/validation";
 
 export type AuthResult =
   | { status: "success" }
-  | { status: "error"; message: string };
+  | { status: "error"; message: string }
+  /** Abandoned before anything was sent, e.g. the visitor switched forms while waiting. */
+  | { status: "cancelled" };
 
 const SERVICE_UNREACHABLE = "We could not reach the sign-in service. Check your connection and try again.";
 
