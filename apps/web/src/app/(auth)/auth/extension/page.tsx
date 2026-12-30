@@ -9,9 +9,10 @@ import {
   isExpectedExtensionCallback,
   validateExtensionAuthorization,
 } from "@/lib/auth-navigation";
-import { BookOpen, PenLine, Puzzle } from "lucide-react";
+import { BookOpen, PenLine } from "lucide-react";
 import { AuthorizationShell } from "@/features/extension/authorization-shell";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { BrandLoader, BrandMark } from "@/components/shared/brand";
 
 export default function ExtensionAuthorizationPage() {
   return (
@@ -167,7 +168,7 @@ function ExtensionAuthorizationContent({ serializedParams }: { serializedParams:
     <AuthorizationShell>
       <div className="mb-6 flex items-center gap-3">
         <span className="flex size-11 items-center justify-center rounded-[0.9rem] bg-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
-          <Puzzle className="size-5" aria-hidden="true" />
+          <BrandMark className="size-7" />
         </span>
         <div>
           <p className="text-xs font-medium tracking-wide text-white/60">Knowledge Capture</p>
@@ -244,9 +245,7 @@ const glassButton = `${buttonBase} border border-white/20 bg-white/10 text-white
 function AuthorizationStatus({ text }: { text: string }) {
   return (
     <AuthorizationShell className="text-center" >
-      <p role="status" aria-live="polite" className="text-sm text-white/70">
-        {text}
-      </p>
+      <BrandLoader message={text} className="p-0 text-white/70" />
     </AuthorizationShell>
   );
 }

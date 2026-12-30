@@ -5,6 +5,7 @@ import { QueryProvider } from "@/components/providers/query-provider";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useSignOut } from "@/hooks/use-sign-out";
+import { BrandLoader } from "@/components/shared/brand";
 
 export default function AppLayout({
   children,
@@ -15,12 +16,7 @@ export default function AppLayout({
   const { signOut, signingOut, error } = useSignOut();
 
   if (loading) {
-    return (
-      <div className="flex flex-1 items-center justify-center" role="status" aria-live="polite">
-        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
-        <span className="sr-only">Checking your session...</span>
-      </div>
-    );
+    return <BrandLoader message="Checking your session..." />;
   }
 
   if (timedOut && !user) {

@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getAuthRouteRedirect, isGuestOnlyPath } from "@/lib/auth-navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { BrandLoader } from "@/components/shared/brand";
 
 interface RouteCheck {
   routeKey: string;
@@ -24,8 +25,8 @@ function getServerHydrationSnapshot() {
 
 export function AuthRouteStatus() {
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-12" role="status" aria-live="polite">
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">Checking your sign-in status...</p>
+    <main className="flex flex-1 flex-col">
+      <BrandLoader message="Checking your sign-in status..." />
     </main>
   );
 }

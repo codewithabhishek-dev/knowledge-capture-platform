@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpenText, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -12,6 +12,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { BrandMark, BrandName } from "@/components/shared/brand";
 
 const links = [
   { label: "Home", href: "#home" },
@@ -26,11 +27,9 @@ export function Navbar() {
         className="flex h-[64px] w-full items-center justify-between gap-4 px-3 sm:h-[68px] sm:gap-5 sm:px-5"
         aria-label="Main navigation"
       >
-        <Link href="/" className="group inline-flex shrink-0 items-center gap-2.5 font-semibold tracking-tight text-foreground">
-          <span className="grid size-8 place-items-center rounded-md border border-primary/20 bg-primary/[0.08] text-primary transition-colors group-hover:bg-primary/[0.13]">
-            <BookOpenText size={18} aria-hidden="true" />
-          </span>
-          <span>Knowledge Capture</span>
+        <Link href="/" className="inline-flex shrink-0 items-center gap-2 text-xl font-bold tracking-tight text-foreground">
+          <BrandMark />
+          <BrandName />
         </Link>
 
         <div className="hidden items-center gap-8 lg:flex">
@@ -58,9 +57,9 @@ export function Navbar() {
           </SheetTrigger>
           <SheetContent side="right" className="border-border bg-popover px-5">
             <SheetHeader className="px-0 text-left">
-              <SheetTitle className="flex items-center gap-2.5">
-                <BookOpenText className="text-primary" size={19} aria-hidden="true" />
-                Knowledge Capture
+              <SheetTitle className="flex items-center gap-2">
+                <BrandMark />
+                <BrandName />
               </SheetTitle>
               <SheetDescription>Keep the ideas worth coming back to.</SheetDescription>
             </SheetHeader>

@@ -397,9 +397,13 @@ search params). Master-detail layout: list left, reading pane right; below
   `content_format`. Never render capture HTML.
 - **Known backend gaps:** no total count (pagination is Previous/Next, "Next"
   is enabled when a full page came back), no source-domain filter.
+- **Brand:** the mark's geometry is `packages/shared/src/brand.ts`, its colours and loading animation
+  `logo.css`; render it with `components/shared/brand.tsx` (`BrandMark`, `BrandName`, `BrandLoader` for
+  full-area loading) and `popup/brand-mark.tsx`. The static icons (`app/icon.svg`, `favicon.ico`,
+  `apple-icon.png`, extension `icon-128.png`) repeat that geometry and must be regenerated if it changes.
 - **Theme and design:** tokens live in `globals.css` (`:root` = light, `.dark`).
   `--muted`/`--secondary`/`--accent` are the shadcn surface tokens; the landing
-  page's sage colour is `--brand`. Glass material: `--glass-surface`,
+  pages' blue (matching the logo) is `--brand`. Glass material: `--glass-surface`,
   `--glass-field` (form fields), `--glass-border`, `--glass-shadow`, utilities
   `glass`, `app-backdrop`, `shadow-glass`. One radius for everything:
   `--radius` = 0.375rem (Tailwind `rounded-md`); every `--radius-*` step maps to

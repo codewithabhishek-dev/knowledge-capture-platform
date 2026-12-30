@@ -1,6 +1,7 @@
 /* The popup uses the website's design tokens (light and dark) and its paper tag labels. */
 @import "@knowledge-capture/shared/theme.css";
 @import "@knowledge-capture/shared/tag-label.css";
+@import "@knowledge-capture/shared/logo.css";
 
 * {
   box-sizing: border-box;
@@ -67,19 +68,31 @@ p {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 600;
-  font-size: 14px;
+  font-weight: 700;
+  font-size: 16px;
 }
 
 .brand-mark {
+  width: 1.15em;
+  height: 1.15em;
+  flex-shrink: 0;
+}
+
+.brand-accent {
+  color: var(--logo-to);
+}
+
+.loader {
   display: flex;
-  width: 28px;
-  height: 28px;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  border-radius: var(--radius);
-  color: var(--primary-foreground);
-  background: var(--primary);
+  gap: 8px;
+  padding: 16px 0;
+}
+
+.loader .brand-mark {
+  width: 40px;
+  height: 40px;
 }
 
 .header-actions {

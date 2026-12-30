@@ -13,7 +13,7 @@ export function AuthPoster({ mode, interactive }: { mode: AuthMode; interactive:
     <div className="relative isolate flex w-full flex-col overflow-hidden">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_7%,rgba(198,212,178,0.095),transparent_41%),linear-gradient(180deg,rgba(255,255,255,0.018),transparent_58%)]"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_7%,rgba(161,198,229,0.095),transparent_41%),linear-gradient(180deg,rgba(255,255,255,0.018),transparent_58%)]"
       />
       {/* Copy is desktop-only: as a mobile background it would compete with the form's own heading. */}
       <div className="hidden px-14 pt-28 lg:block">

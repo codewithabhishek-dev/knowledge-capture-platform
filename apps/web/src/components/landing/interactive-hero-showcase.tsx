@@ -195,7 +195,7 @@ export function InteractiveHeroShowcase({ interactive = true }: InteractiveHeroS
         onMouseLeave={resetPointer}
       >
         <div
-          className="pointer-events-none absolute left-1/2 top-1/3 -z-10 h-[420px] w-[720px] max-w-full -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,rgba(120,119,198,0.12),transparent)]"
+          className="pointer-events-none absolute left-1/2 top-1/3 -z-10 h-[420px] w-[720px] max-w-full -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,rgba(90,189,242,0.12),transparent)]"
           aria-hidden="true"
         />
         <button
@@ -203,7 +203,7 @@ export function InteractiveHeroShowcase({ interactive = true }: InteractiveHeroS
           onClick={() => setPaletteOpen(true)}
           className="absolute left-1/2 top-0 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-[#141519]/90 px-3 py-1 text-[11px] text-muted-foreground shadow-[inset_0_1px_0_0_rgba(255,255,255,0.07)] backdrop-blur transition-colors hover:text-foreground"
         >
-          <span className="size-1.5 rounded-full bg-[#7877c6]" aria-hidden="true" />
+          <span className="size-1.5 rounded-full bg-[#5abdf2]" aria-hidden="true" />
           Interactive preview · sample data
           <span className="hidden items-center gap-1 sm:flex">
             · Click items or press

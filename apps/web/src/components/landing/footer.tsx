@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { BookOpenText } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
+import { BrandMark, BrandName } from "@/components/shared/brand";
 
 const footerLinks = [
   { label: "Home", href: "#home" },
@@ -15,9 +15,9 @@ export function Footer() {
       <Separator className="mb-7 bg-border/70" />
       <div className="flex items-start justify-between gap-10 max-[700px]:flex-col max-[700px]:gap-6">
         <div className="max-w-[340px]">
-          <Link href="/" className="inline-flex items-center gap-2.5 text-sm font-semibold tracking-tight text-foreground">
-            <span className="grid size-8 place-items-center rounded-md border border-primary/20 bg-primary/10 text-primary"><BookOpenText size={16} aria-hidden="true" /></span>
-            Knowledge Capture
+          <Link href="/" className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-foreground">
+            <BrandMark />
+            <BrandName />
           </Link>
           <p className="mt-3 text-xs leading-5 text-muted-foreground">A personal place for the passages, sources, and ideas worth returning to.</p>
         </div>

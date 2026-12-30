@@ -3,7 +3,6 @@
 import { Suspense, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookMarked } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -24,6 +23,7 @@ import { SidebarWorkspaces } from "@/components/layout/sidebar-workspaces";
 import { UserMenu } from "@/components/layout/user-menu";
 import { DASHBOARD_HOME, isNavItemActive, sidebarNavItems } from "@/lib/dashboard-navigation";
 import type { AuthenticatedUser } from "@/types/auth";
+import { BrandMark, BrandName } from "@/components/shared/brand";
 
 interface AppSidebarProps {
   user: AuthenticatedUser;
@@ -59,10 +59,13 @@ export function AppSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" tooltip="Knowledge Capture" asChild>
               <Link href={DASHBOARD_HOME}>
-                <div className="flex aspect-square size-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
-                  <BookMarked className="size-4" aria-hidden="true" />
+                <div className="flex aspect-square size-8 items-center justify-center text-base">
+                  {/* The sidebar button forces 16px icons, so the mark's size is marked important. */}
+                  <BrandMark className="size-[1.15em]!" />
                 </div>
-                <span className="truncate font-semibold">Knowledge Capture</span>
+                <span className="truncate text-base font-bold tracking-tight">
+                  <BrandName />
+                </span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

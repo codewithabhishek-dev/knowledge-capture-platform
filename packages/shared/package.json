@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./theme.css": "./src/theme.css",
     "./tag-label.css": "./src/tag-label.css",
+    "./logo.css": "./src/logo.css",
     "./*": "./src/*.ts"
   },
   "scripts": {

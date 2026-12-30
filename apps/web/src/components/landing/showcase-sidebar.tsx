@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { ChevronDown, Folder, Hash, LayoutDashboard, Library, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TAGS, WORKSPACES, type CaptureFilters, type PreviewCapture } from "@/components/landing/hero-preview-data";
+import { BrandMark } from "@/components/shared/brand";
 
 export type ShowcaseView = "dashboard" | "captures";
 
@@ -44,9 +45,7 @@ export function ShowcaseSidebar({
     >
       <div className="mb-2 flex items-center justify-between px-1.5 py-1">
         <span className="flex items-center gap-2 text-xs font-medium">
-          <span className="grid size-5 place-items-center rounded-md bg-primary text-[10px] font-semibold text-primary-foreground">
-            K
-          </span>
+          <BrandMark />
           Knowledge
         </span>
         <button
