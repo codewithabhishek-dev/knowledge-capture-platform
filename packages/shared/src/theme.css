@@ -1,6 +1,7 @@
 /* Design tokens shared by the web application and the browser extension popup.
    Light theme is :root; .dark overrides every value. Monochrome: neutral surfaces and text, no hue
-   except --brand (landing page only). */
+   except --brand, the logo's blue
+   (landing and sign-in pages only). */
 :root {
   color-scheme: light;
   --background: #f4f4f5;
@@ -41,9 +42,9 @@
   --line-strong: rgba(24, 24, 27, 0.16);
   --glass: rgba(24, 24, 27, 0.035);
   --glass-raised: rgba(24, 24, 27, 0.06);
-  --accent-ink: #1a2016;
-  --brand: #4a6338;
-  --brand-foreground: #f6f8f2;
+  --accent-ink: #111c25;
+  --brand: #235278;
+  --brand-foreground: #eff6fb;
   --radius: 0.375rem;
   --sidebar: rgba(255, 255, 255, 0.55);
   --sidebar-foreground: #18181b;
@@ -93,9 +94,9 @@
   --line-strong: rgba(255, 255, 255, 0.15);
   --glass: rgba(255, 255, 255, 0.045);
   --glass-raised: rgba(255, 255, 255, 0.07);
-  --accent-ink: #1a2016;
-  --brand: #bdcda7;
-  --brand-foreground: #1a2016;
+  --accent-ink: #111c25;
+  --brand: #94bee0;
+  --brand-foreground: #111c25;
   --sidebar: rgba(20, 21, 25, 0.55);
   --sidebar-foreground: #f3f4f6;
   --sidebar-primary: #f3f4f6;

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { BookMarkedIcon, MonitorIcon, MoonIcon, SunIcon } from "./icons";
+import { MonitorIcon, MoonIcon, SunIcon } from "./icons";
+import { BrandMark } from "./brand-mark";
 import { CaptureScreen } from "./capture-screen";
 import { ConnectScreen } from "./connect-screen";
 import { HostAccessScreen } from "./host-access-screen";
@@ -95,8 +96,10 @@ export function App() {
     <main className="popup">
       <header className="header">
         <span className="brand">
-          <span className="brand-mark"><BookMarkedIcon /></span>
-          Knowledge Capture
+          <BrandMark />
+          <span>
+            Knowledge <span className="brand-accent">Capture</span>
+          </span>
         </span>
         <span className="header-actions">
           {auth === "connected" && (
@@ -116,7 +119,12 @@ export function App() {
         </span>
       </header>
 
-      {auth === "checking" && <p className="hint" role="status">Checking account connection...</p>}
+      {auth === "checking" && (
+        <div className="loader" role="status">
+          <BrandMark animated />
+          <p className="hint">Checking account connection...</p>
+        </div>
+      )}
       {auth === "unreachable" && (
         <button type="button" className="button button-outline" onClick={() => void checkStatus()}>
           Try again

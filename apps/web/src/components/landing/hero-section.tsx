@@ -20,7 +20,7 @@ export function HeroSection() {
           className="max-w-[1050px] text-[clamp(46px,6.5vw,84px)] font-semibold leading-[0.98] tracking-[-0.075em] text-foreground max-[600px]:text-[clamp(43px,12vw,60px)]"
         >
           Capture what matters.
-          <span className="mt-1 block bg-gradient-to-r from-[#f0f2eb] via-[#cdd9ba] to-[#9daa8d] bg-clip-text pb-2 font-medium text-transparent">
+          <span className="mt-1 block bg-gradient-to-r from-[#e8eff5] via-[#aacde9] to-[#7f9eb8] bg-clip-text pb-2 font-medium text-transparent">
             Keep knowledge within reach.
           </span>
         </h1>
@@ -28,7 +28,7 @@ export function HeroSection() {
           Save useful ideas from anywhere on the web. Keep the original passage and source together, then organize them into personal workspaces you can return to.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:mt-9">
-          <Button asChild className="h-11 rounded-md px-5 text-sm font-medium shadow-[0_8px_30px_-14px_rgba(198,212,178,0.5)] transition-shadow hover:shadow-[0_10px_34px_-12px_rgba(198,212,178,0.55)] max-[400px]:w-full">
+          <Button asChild className="h-11 rounded-md px-5 text-sm font-medium shadow-[0_8px_30px_-14px_rgba(161,198,229,0.5)] transition-shadow hover:shadow-[0_10px_34px_-12px_rgba(161,198,229,0.55)] max-[400px]:w-full">
             <Link href="/auth/register">
               Get Started <ArrowRight size={15} aria-hidden="true" />
             </Link>

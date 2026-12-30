@@ -1,4 +1,4 @@
-// Inline copies of the website's lucide icons (BookMarked, Sun, Moon, Monitor, X, Check) so the
+// Inline copies of the website's lucide icons (Sun, Moon, Monitor, X, Check) so the
 // popup needs no icon package. Decorative: always aria-hidden.
 import type { ReactNode } from "react";
 
@@ -10,12 +10,6 @@ function Icon({ children }: { children: ReactNode }) {
   );
 }
 
-export const BookMarkedIcon = () => (
-  <Icon>
-    <path d="M10 2v8l3-3 3 3V2" />
-    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
-  </Icon>
-);
 export const SunIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="4" />

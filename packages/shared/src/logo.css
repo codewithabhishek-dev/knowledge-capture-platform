@@ -1,0 +1,56 @@
+/* Brand mark colours and the loading animation, shared by the website and the extension popup. */
+:root {
+  --logo-ink: #142d4e;
+  --logo-rows: #8fa0b5;
+  --logo-from: #16a36a;
+  --logo-to: #1f78bd;
+}
+
+.dark {
+  --logo-ink: #ffffff;
+  --logo-rows: #7f93ad;
+  --logo-from: #22c07e;
+  --logo-to: #5abdf2;
+}
+
+/* The mark draws itself: stem, then arm, then the two rows, and fades out to repeat.
+   1.8s is long enough to read the drawing and short enough not to feel stalled. */
+.logo-animated { animation: logo-fade 1.8s ease-in-out infinite; }
+.logo-animated .logo-spine,
+.logo-animated .logo-arm { stroke-dasharray: 1 2; }
+.logo-animated .logo-spine { animation: logo-spine 1.8s ease-in-out infinite; }
+.logo-animated .logo-arm { animation: logo-arm 1.8s ease-in-out infinite; }
+.logo-animated .logo-row-1 { animation: logo-row-1 1.8s ease-out infinite; }
+.logo-animated .logo-row-2 { animation: logo-row-2 1.8s ease-out infinite; }
+
+/* 1.2 rather than 1 keeps the round cap hidden before a stroke starts. */
+@keyframes logo-spine {
+  0% { stroke-dashoffset: 1.2; }
+  38%, 100% { stroke-dashoffset: 0; }
+}
+
+@keyframes logo-arm {
+  0%, 32% { stroke-dashoffset: 1.2; }
+  60%, 100% { stroke-dashoffset: 0; }
+}
+
+@keyframes logo-row-1 {
+  0%, 50% { opacity: 0; transform: translateX(-4px); }
+  66%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes logo-row-2 {
+  0%, 57% { opacity: 0; transform: translateX(-4px); }
+  73%, 100% { opacity: 1; transform: none; }
+}
+
+@keyframes logo-fade {
+  0%, 86% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* A still, complete mark. */
+@media (prefers-reduced-motion: reduce) {
+  .logo-animated,
+  .logo-animated * { animation: none !important; }
+}

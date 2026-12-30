@@ -25,6 +25,7 @@ import { useBackendGate, type GatePhase } from "@/features/auth/use-backend-gate
 import { GoogleAuthButton } from "@/features/auth/google-auth-button";
 import type { FormValues } from "@/features/auth/validation";
 import { AuthPoster } from "@/features/auth/auth-poster";
+import { BrandMark, BrandName } from "@/components/shared/brand";
 
 export function AuthScreen() {
   const router = useRouter();
@@ -75,8 +76,9 @@ export function AuthScreen() {
           <div className="absolute -right-24 top-1/4 size-80 rounded-full bg-brand/25 blur-3xl" />
           <div className="absolute -left-24 bottom-10 size-72 rounded-full bg-primary/15 blur-3xl" />
         </div>
-        <Link href="/" className="w-fit text-sm font-semibold tracking-tight text-foreground">
-          Knowledge Capture
+        <Link href="/" className="inline-flex w-fit items-center gap-2 text-xl font-bold tracking-tight text-foreground">
+          <BrandMark />
+          <BrandName />
         </Link>
 
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">

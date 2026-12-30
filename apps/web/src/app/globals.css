@@ -4,6 +4,7 @@
 /* Design tokens and tag labels are shared with the browser extension popup. */
 @import "@knowledge-capture/shared/theme.css";
 @import "@knowledge-capture/shared/tag-label.css";
+@import "@knowledge-capture/shared/logo.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -204,7 +205,7 @@
 
 .marketing-backdrop {
   background-image:
-    radial-gradient(ellipse at 50% 7%, rgba(198, 212, 178, 0.095), transparent 41%),
+    radial-gradient(ellipse at 50% 7%, rgba(161, 198, 229, 0.095), transparent 41%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.018), transparent 58%);
   -webkit-mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.8) 55%, transparent 100%);
   mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.8) 55%, transparent 100%);
@@ -244,7 +245,7 @@
   z-index: -1;
   inset: 0;
   background:
-    radial-gradient(ellipse at 50% 78%, rgba(198, 212, 178, 0.06), transparent 38%),
+    radial-gradient(ellipse at 50% 78%, rgba(161, 198, 229, 0.06), transparent 38%),
     linear-gradient(180deg, transparent 62%, #08090a 100%);
   content: "";
   pointer-events: none;
@@ -252,7 +253,7 @@
 
 .showcase-stage {
   background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(198, 212, 178, 0.055), transparent 52%),
+    radial-gradient(ellipse at 50% 0%, rgba(161, 198, 229, 0.055), transparent 52%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.012), transparent 60%);
 }
 
